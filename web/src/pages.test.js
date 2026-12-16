@@ -59,6 +59,10 @@ it("every page under /git is linked from a page other than the door", () => {
     }
 });
 
+it('no link on a page reads only "why": its words name where it goes', () => {
+  for (const { path } of pages) expect(read(`${path}/index.html`), path).not.toMatch(/<a [^>]*>\s*why\s*<\/a>/);
+});
+
 it("the landing page's header links every door", () => {
   const landing = read("index.html");
   for (const { path, legal } of pages) if (!path.includes("/") && !legal) expect(landing).toContain(`href="/${path}"`);

@@ -173,20 +173,28 @@
       <section>
         <h2>Seven conventions, each with its page</h2>
         <ol>
-          <li>Pull before you push, and set <code>pull.rebase</code> once (<a href="/git/push-rejected">why</a>).</li>
+          <li>
+            Pull before you push, and set <code>pull.rebase</code> once (<a href="/git/push-rejected"
+              >why: a rejected push</a
+            >).
+          </li>
           <li>
             Never force-push a shared branch, and protect <code>main</code>. On a branch of your own, after a rebase,
-            <code>--force-with-lease</code> (<a href="/git/forced-update">why</a>).
+            <code>--force-with-lease</code> (<a href="/git/forced-update">why: a forced update</a>).
           </li>
-          <li>Undo on <code>main</code> with a revert, never a reset (<a href="/git/undo-on-main">why</a>).</li>
+          <li>
+            Undo on <code>main</code> with a revert, never a reset (<a href="/git/undo-on-main"
+              >why: undoing a commit on main</a
+            >).
+          </li>
           <li>
             Resolve conflicts by hand where both sides matter; <code>-X ours</code> or <code>-X theirs</code> only when
-            one side is known to be right (<a href="/git/conflict">why</a>).
+            one side is known to be right (<a href="/git/conflict">why: a merge conflict</a>).
           </li>
           <li>
             Branches live days, not weeks. Small commits, pushed often, so every pull is a fast-forward or close to it.
           </li>
-          <li>Blame the commit, not the person (<a href="/git/who-broke-main">why</a>).</li>
+          <li>Blame the commit, not the person (<a href="/git/who-broke-main">why: who broke main</a>).</li>
           <li>Write the commit message for whoever reads <code>git log</code> a year from now.</li>
         </ol>
         <p>
