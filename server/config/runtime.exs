@@ -107,6 +107,10 @@ if config_env() == :prod do
 
   config :gitgame, :dns_cluster_query, System.get_env("DNS_CLUSTER_QUERY")
 
+  # Every page has one address (GitGameWeb.Plugs.CanonicalAddress): a request for a page at another host this app
+  # answers to (www, the host's own name for it) is sent on to this one.
+  if System.get_env("PHX_HOST"), do: config(:gitgame, :canonical_host, host)
+
   # On Fly.io (ADR-0007), its proxy says who asked in `fly-client-ip`, a header only it sets; anywhere else, no header
   # is trusted for that.
   if System.get_env("FLY_APP_NAME"), do: config(:gitgame, :client_ip_header, "fly-client-ip")

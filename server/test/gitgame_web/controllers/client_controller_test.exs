@@ -9,7 +9,6 @@ defmodule GitGameWeb.ClientControllerTest do
     assert html_response(landing, 200) =~ "<h1>"
     game = get(conn, ~p"/play")
     assert html_response(game, 200) =~ ~s(<main id="app">)
-    assert html_response(get(conn, "/play/"), 200) =~ ~s(<main id="app">)
 
     for page <- [landing, game] do
       assert [csp] = get_resp_header(page, "content-security-policy")
@@ -39,6 +38,25 @@ defmodule GitGameWeb.ClientControllerTest do
     # a page the build didn't write, or a name that isn't one, is a plain 404
     assert text_response(get(conn, "/git/no-such-page"), 404) =~ "fatal: no page"
     assert text_response(get(conn, "/git/..%2Findex"), 404) =~ "fatal: no page"
+  end
+
+  test "a page's address with a trailing slash is sent on to the one without, with its query", %{
+    conn: conn
+  } do
+    for {address, to} <- [
+          {"/play/", "/play"},
+          {"/git/", "/git"},
+          {"/git/non-fast-forward/", "/git/non-fast-forward"},
+          {"/teach/?utm_source=hn", "/teach?utm_source=hn"}
+        ] do
+      moved = get(conn, address)
+      assert moved.status == 301
+      assert get_resp_header(moved, "location") == [to]
+    end
+
+    # the landing page is "/", and the API's addresses are its own
+    assert html_response(get(conn, "/"), 200) =~ "<h1>"
+    assert json_response(get(conn, "/api/health/"), 200)
   end
 
   test "links from before the game moved, whose query the server sees, go on to /play with it", %{

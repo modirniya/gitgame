@@ -16,6 +16,9 @@ defmodule GitGameWeb.Endpoint do
   #   websocket: [connect_info: [session: @session_options]],
   #   longpoll: [connect_info: [session: @session_options]]
 
+  # one address per page: another host, or a trailing slash, is sent on to the one the page's canonical link names
+  plug GitGameWeb.Plugs.CanonicalAddress
+
   # Serve at "/" the static files from "priv/static" directory.
   #
   # When code reloading is disabled (e.g., in production),
