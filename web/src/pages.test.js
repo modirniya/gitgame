@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { name } from "./brand.js";
 import { pages } from "./pages.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -27,6 +28,15 @@ describe.each(pages)("the page at /$path", ({ path, title }) => {
     for (const scenario of quoted) expect(read(`captures/${scenario}.txt`)).toMatch(/^# git version /);
     if (quoted.length) expect(html).toContain("Git %GIT_VERSION%");
   });
+});
+
+// a search result shows about 60 characters of a title; the words people search, Git's own, go first
+it("a title under /git fills a search result's line without being cut", () => {
+  for (const { path, title } of pages)
+    if (path === "git" || path.startsWith("git/")) {
+      expect(`${title} · ${name}`.length, path).toBeGreaterThanOrEqual(50);
+      expect(`${title} · ${name}`.length, path).toBeLessThanOrEqual(60);
+    }
 });
 
 it("the door at /git links every page under it", () => {
