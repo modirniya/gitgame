@@ -47,3 +47,11 @@ it("the page for an address that is no page links back in, and is left out of se
   for (const href of ["/", "/git", "/play"]) expect(missing).toContain(`href="${href}"`);
   expect(missing).toContain('<footer class="site-foot">');
 });
+
+it("the game's page previews when a room link to it is pasted into a chat, and stays out of search", () => {
+  const game = read("play/index.html");
+  expect(game).toContain('<meta name="robots" content="noindex" />');
+  for (const tag of ["og:title", "og:description", "og:url", "og:image", "og:image:alt"])
+    expect(game).toContain(`property="${tag}"`);
+  expect(game).toContain('<meta name="twitter:card" content="summary_large_image" />');
+});

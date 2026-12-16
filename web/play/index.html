@@ -8,6 +8,24 @@
     <title>%BRAND%</title>
     <!-- out of search results: a search lands on the landing page, whose "play" leads here (ADR-0009) -->
     <meta name="robots" content="noindex" />
+    <meta
+      name="description"
+      content="A multiplayer card game whose rules are Git: pull before you push, and survive push --force. Free, in your browser, no sign-up."
+    />
+    <!-- what a room link (/play#/room/<code>) shows when it's pasted into a chat: the preview reads this page -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="%BRAND%" />
+    <meta property="og:title" content="You're invited to a game of %BRAND%" />
+    <meta
+      property="og:description"
+      content="A multiplayer card game whose rules are Git: pull before you push, and survive push --force. Free, in your browser, no sign-up."
+    />
+    <meta property="og:url" content="https://%DOMAIN%/play" />
+    <meta property="og:image" content="https://%DOMAIN%/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="%BRAND%: a terminal with git push rejected, and cards from the deck" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/src/styles.css" />
