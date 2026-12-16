@@ -9,6 +9,9 @@ defmodule GitGameWeb.ClientController do
   `/?github=…`) are sent on to `/play` with it, and the browser keeps their `#/…`. A link with only a hash never
   reaches the server; the landing page's own script sends it on.
 
+  An address that is no page gets the page that says so, with a 404 and links back in; under `/api`, the API's JSON
+  404.
+
   Every page carries a Content Security Policy: scripts, styles and connections only from this origin, images also from
   GitHub's avatars, and no framing. Cards set CSS custom properties through `style` attributes, which the policy
   allows (`style-src-attr`) without allowing any inline script.
@@ -44,11 +47,11 @@ defmodule GitGameWeb.ClientController do
 
   # The pages about Git's output (M16): `/git` is the door and `/git/<page>` one page, each a file the build wrote
   # (web/src/pages.js). A page's name is letters, digits and dashes, so the address can't reach outside its directory,
-  # and a name the build didn't write is a plain 404, not the missing-client error below.
+  # and a name the build didn't write is the 404 page, not the missing-client error below.
   def git(conn, %{"page" => page}) do
     if page =~ ~r/^[a-z0-9-]+$/ and File.exists?(client_file("git/#{page}/index.html")),
       do: page(conn, "git/#{page}/index.html"),
-      else: conn |> put_status(:not_found) |> text("fatal: no page at /git/#{page}")
+      else: not_found(conn, %{})
   end
 
   def git(conn, _params), do: page(conn, "git/index.html")
@@ -64,6 +67,12 @@ defmodule GitGameWeb.ClientController do
   def privacy(conn, _params), do: page(conn, "privacy/index.html")
   def terms(conn, _params), do: page(conn, "terms/index.html")
 
+  # the router's last route: no page here (web/404.html), or no such call under /api
+  def not_found(%{path_info: ["api" | _]} = conn, _params),
+    do: conn |> put_status(:not_found) |> json(GitGameWeb.ErrorJSON.render("404.json", %{}))
+
+  def not_found(conn, _params), do: page(conn, "404.html", 404)
+
   defp client_file(file) do
     dir =
       Application.get_env(:gitgame, :client_dir) || Application.app_dir(:gitgame, "priv/static")
@@ -71,7 +80,7 @@ defmodule GitGameWeb.ClientController do
     Path.join(dir, file)
   end
 
-  defp page(conn, file) do
+  defp page(conn, file, status \\ 200) do
     page = client_file(file)
 
     if File.exists?(page) do
@@ -82,7 +91,7 @@ defmodule GitGameWeb.ClientController do
       # a new deploy must reach the next visit: the page is small, its assets are named by their contents
       |> put_resp_header("cache-control", "no-cache")
       |> put_resp_content_type("text/html")
-      |> send_file(200, page)
+      |> send_file(status, page)
     else
       conn
       |> put_status(:not_found)

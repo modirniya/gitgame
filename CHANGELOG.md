@@ -7,6 +7,20 @@ Every user-visible change lands under *Unreleased* in the same pull request that
 
 ## [Unreleased]
 
+### Added
+- A page for an address that is no page: a mistyped or old link gets the site's header and links to the game, the home page and /git, with a 404, instead of a line of JSON or plain text. The API's addresses keep their JSON 404.
+- A room link pasted into a chat previews as an invitation, with the link-preview image; /privacy and /terms preview like the other pages.
+- The articles' structured data says when each was published and last changed, from its file's history; the pages under /git carry a breadcrumb, the /git door lists its pages, and the sitemap gives each page's last change.
+
+### Changed
+- The titles of the /git pages start with what Git printed or the command, as people search them, and fill a search result's line.
+- The landing page's terminal links its rejected and forced-update lines to the pages that explain them; /teams names the page in each "why" link.
+
+### Fixed
+- Every page has one address: one at another host (www, once its DNS and certificate exist) or with a trailing slash is sent on to it with a single 301, keeping the query.
+- The client's scripts and styles, named by their contents, are cached for a year.
+- On a phone, `git push --force` on the landing page no longer breaks across two lines.
+
 ## [0.6.0] - 2026-11-27
 
 Studio, a new look for every page and screen of the game.
