@@ -44,6 +44,21 @@ it("the door at /git links every page under it", () => {
   for (const { path } of pages) if (path.startsWith("git/")) expect(door).toContain(`href="/${path}"`);
 });
 
+it("the landing page links the /git pages that explain the lines its terminal prints", () => {
+  const landing = read("index.html");
+  expect(landing).toContain('<a href="/git/non-fast-forward">! [rejected]');
+  expect(landing).toContain('<a href="/git/forced-update">+ 8e1da02...b0ba026');
+});
+
+it("every page under /git is linked from a page other than the door", () => {
+  const others = ["index.html", ...pages.map((p) => `${p.path}/index.html`)].filter((f) => f !== "git/index.html");
+  for (const { path } of pages)
+    if (path.startsWith("git/")) {
+      const from = others.filter((f) => f !== `${path}/index.html` && read(f).includes(`href="/${path}"`));
+      expect(from, path).not.toHaveLength(0);
+    }
+});
+
 it("the landing page's header links every door", () => {
   const landing = read("index.html");
   for (const { path, legal } of pages) if (!path.includes("/") && !legal) expect(landing).toContain(`href="/${path}"`);

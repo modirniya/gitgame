@@ -166,6 +166,10 @@
 .look .transcript {
   margin: 0;
 }
+/* a line that links to its page keeps the line's own color, underlined */
+.look .transcript .out a {
+  color: inherit;
+}
 .look .hand {
   display: flex;
   flex-wrap: wrap;
