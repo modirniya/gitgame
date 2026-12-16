@@ -18,6 +18,13 @@ describe.each(pages)("the page at /$path", ({ path, title }) => {
     expect(html).toContain('href="/play"');
   });
 
+  it("previews when its link is shared: its own title, address and the link-preview image", () => {
+    for (const tag of ["og:title", "og:description", "og:image", "og:image:alt"])
+      expect(html).toContain(`property="${tag}"`);
+    expect(html).toContain(`<meta property="og:url" content="https://%DOMAIN%/${path}" />`);
+    expect(html).toContain('<meta name="twitter:card" content="summary_large_image" />');
+  });
+
   // the build adds the source of this version, the privacy policy and the terms to it (vite.config.js)
   it("has a footer for the build to fill", () => {
     expect(html).toContain('<footer class="site-foot">');
