@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { name } from "./brand.js";
 import { pages } from "./pages.js";
+import dates from "./page-dates.json" with { type: "json" };
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -23,6 +24,17 @@ describe.each(pages)("the page at /$path", ({ path, title }) => {
       expect(html).toContain(`property="${tag}"`);
     expect(html).toContain(`<meta property="og:url" content="https://%DOMAIN%/${path}" />`);
     expect(html).toContain('<meta name="twitter:card" content="summary_large_image" />');
+  });
+
+  it("has the days it was first published and last changed, from its file's history (scripts/page-dates.sh)", () => {
+    const { published, modified } = dates[path];
+    expect(published).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(modified).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(published <= modified).toBe(true);
+    if (/"@type": "(Tech)?Article"/.test(html)) {
+      expect(html).toContain('"datePublished": "%PUBLISHED%"');
+      expect(html).toContain('"dateModified": "%MODIFIED%"');
+    }
   });
 
   // the build adds the source of this version, the privacy policy and the terms to it (vite.config.js)
@@ -68,6 +80,10 @@ it("every page under /git is linked from a page other than the door", () => {
 
 it('no link on a page reads only "why": its words name where it goes', () => {
   for (const { path } of pages) expect(read(`${path}/index.html`), path).not.toMatch(/<a [^>]*>\s*why\s*<\/a>/);
+});
+
+it("the landing page has its days too, for the sitemap", () => {
+  expect(dates[""].modified).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 });
 
 it("the landing page's header links every door", () => {

@@ -8,9 +8,14 @@ import { defineConfig } from "vite";
 import { name, domain, trademark, trademarkText } from "./src/brand.js";
 import { pages } from "./src/pages.js";
 import { footLinks } from "./src/source.js";
+import { structuredData } from "./src/structured.js";
 
 const api = { "/api": { target: "http://localhost:4000", changeOrigin: true } };
 const page = (path) => fileURLToPath(new URL(path, import.meta.url));
+
+// When each page was first published and last changed, from its file's Git history (scripts/page-dates.sh), never the
+// day of the build: the sitemap's <lastmod> and the articles' datePublished and dateModified.
+const dates = JSON.parse(readFileSync(page("src/page-dates.json"), "utf8"));
 
 // The PWA manifest, the pages, robots.txt and the sitemap carry the name and the domain, which are defined once in
 // src/brand.js (docs/branding.md).
@@ -61,7 +66,9 @@ const brand = {
       fileName: "robots.txt",
       source: `User-agent: *\nDisallow: /api/\n\nSitemap: https://${domain}/sitemap.xml\n`,
     });
-    const urls = ["", ...pages.map((p) => p.path)].map((p) => `  <url><loc>https://${domain}/${p}</loc></url>`);
+    const urls = ["", ...pages.map((p) => p.path)].map(
+      (p) => `  <url><loc>https://${domain}/${p}</loc><lastmod>${dates[p].modified}</lastmod></url>`,
+    );
     this.emitFile({
       type: "asset",
       fileName: "sitemap.xml",
@@ -86,6 +93,26 @@ const captures = {
       return lines.map((l) => (l.startsWith("$ ") ? `<span class="prompt">${escape(l)}</span>` : escape(l))).join("\n");
     });
     return quoted.replaceAll("%GIT_VERSION%", version ?? "");
+  },
+};
+
+// A page's dates: an article's JSON-LD holds %PUBLISHED% and %MODIFIED% where they go, from src/page-dates.json; a page
+// listed there without dates fails the build, so scripts/page-dates.sh runs first. The pages under /git also get a
+// breadcrumb, and the door the list of its pages (src/structured.js).
+const structured = {
+  name: "structured",
+  transformIndexHtml(html, { path: address }) {
+    const path = address
+      .split("/")
+      .filter((s) => s && s !== "index.html")
+      .join("/");
+    const dated = html.replaceAll(/%(PUBLISHED|MODIFIED)%/g, (_, which) => {
+      const day = dates[path]?.[which.toLowerCase()];
+      if (!day) throw new Error(`no dates for /${path} in src/page-dates.json: run scripts/page-dates.sh`);
+      return day;
+    });
+    const data = structuredData(path);
+    return data ? dated.replace("</head>", `  ${data}\n  </head>`) : dated;
   },
 };
 
@@ -120,7 +147,7 @@ const files = {
 };
 
 export default defineConfig({
-  plugins: [menu, brand, captures, addresses, files],
+  plugins: [menu, brand, captures, structured, addresses, files],
   build: {
     rollupOptions: {
       input: {
