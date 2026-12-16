@@ -7,6 +7,10 @@ Every user-visible change lands under *Unreleased* in the same pull request that
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-16
+
+Search and sharing: one address per page, a real 404 page, room links that preview, and clearer /git titles.
+
 ### Added
 - A page for an address that is no page: a mistyped or old link gets the site's header and links to the game, the home page and /git, with a 404, instead of a line of JSON or plain text. The API's addresses keep their JSON 404.
 - A room link pasted into a chat previews as an invitation, with the link-preview image; /privacy and /terms preview like the other pages.
@@ -306,7 +310,8 @@ The first version on the hosted service: the beta ADR-0002 makes the playtest, l
 - Writes from the game's own page were refused wherever the address people use differs from the server's configured one (behind a proxy, or on another port): the origin check now compares the page's host with the host the request was sent to.
 - A force-push answered by a reflog printed the restored commit as its new tip (`+ b0ba026...b0ba026`). The forced-update line now shows what the force-push itself made the tip, as Git does; the reflog is its own event.
 
-[Unreleased]: https://github.com/modirniya/gitgame/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/modirniya/gitgame/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/modirniya/gitgame/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/modirniya/gitgame/compare/v0.5.4...v0.6.0
 [0.5.4]: https://github.com/modirniya/gitgame/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/modirniya/gitgame/compare/v0.5.2...v0.5.3
