@@ -149,6 +149,8 @@
   background: var(--ground-2);
   border-radius: 6px;
   padding: 0.05em 0.35em;
+  /* a command is read whole: "git push --" and "force" on two lines is no command */
+  white-space: nowrap;
 }
 
 .cta {
