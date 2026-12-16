@@ -59,6 +59,20 @@ defmodule GitGameWeb.ClientControllerTest do
     assert json_response(get(conn, "/api/health/"), 200)
   end
 
+  test "the client's scripts and styles, named by their contents, are kept for a year", %{
+    conn: conn
+  } do
+    dir = Application.app_dir(:gitgame, "priv/static/assets")
+    name = "test-#{System.unique_integer([:positive])}.js"
+    File.mkdir_p!(dir)
+    File.write!(Path.join(dir, name), "export {};\n")
+    on_exit(fn -> File.rm(Path.join(dir, name)) end)
+
+    asset = get(conn, "/assets/" <> name)
+    assert asset.status == 200
+    assert get_resp_header(asset, "cache-control") == ["public, max-age=31536000, immutable"]
+  end
+
   test "links from before the game moved, whose query the server sees, go on to /play with it", %{
     conn: conn
   } do

@@ -19,6 +19,14 @@ defmodule GitGameWeb.Endpoint do
   # one address per page: another host, or a trailing slash, is sent on to the one the page's canonical link names
   plug GitGameWeb.Plugs.CanonicalAddress
 
+  # The client's scripts and styles are named by their contents (Vite), so a name never changes what it serves: they
+  # can be kept for a year. Everything else static keeps the short default, since its name stays when it changes.
+  plug Plug.Static,
+    at: "/assets",
+    from: {:gitgame, "priv/static/assets"},
+    gzip: not code_reloading?,
+    cache_control_for_etags: "public, max-age=31536000, immutable"
+
   # Serve at "/" the static files from "priv/static" directory.
   #
   # When code reloading is disabled (e.g., in production),
