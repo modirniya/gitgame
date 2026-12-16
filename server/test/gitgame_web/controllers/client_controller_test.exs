@@ -35,9 +35,23 @@ defmodule GitGameWeb.ClientControllerTest do
     assert csp =~ "default-src 'self'"
     assert get_resp_header(page, "cache-control") == ["no-cache"]
 
-    # a page the build didn't write, or a name that isn't one, is a plain 404
-    assert text_response(get(conn, "/git/no-such-page"), 404) =~ "fatal: no page"
-    assert text_response(get(conn, "/git/..%2Findex"), 404) =~ "fatal: no page"
+    # a page the build didn't write, or a name that isn't one, is the 404 page
+    assert html_response(get(conn, "/git/no-such-page"), 404) =~ "<h1>No page"
+    assert html_response(get(conn, "/git/..%2Findex"), 404) =~ "<h1>No page"
+  end
+
+  test "an address that is no page is the 404 page, with its policy; under /api it is the API's JSON 404",
+       %{
+         conn: conn
+       } do
+    for address <- ["/nope-xyz", "/GIT", "/index.html", "/teach/nope"] do
+      missing = get(conn, address)
+      assert html_response(missing, 404) =~ "<h1>No page"
+      assert [csp] = get_resp_header(missing, "content-security-policy")
+      assert csp =~ "default-src 'self'"
+    end
+
+    assert json_response(get(conn, "/api/nope"), 404) == %{"errors" => %{"detail" => "Not Found"}}
   end
 
   test "a page's address with a trailing slash is sent on to the one without, with its query", %{

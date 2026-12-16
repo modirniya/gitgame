@@ -92,4 +92,10 @@ defmodule GitGameWeb.Router do
     get "/games/:id/live", LiveController, :show
     get "/rooms/:code/live", LiveController, :room
   end
+
+  # Last, so every address above wins: anything else is the page that says there is no page, with a 404, and an
+  # address under /api the API's own JSON 404.
+  scope "/", GitGameWeb do
+    get "/*path", ClientController, :not_found
+  end
 end

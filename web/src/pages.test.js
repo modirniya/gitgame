@@ -39,3 +39,11 @@ it("the landing page's header links every door", () => {
   for (const { path, legal } of pages) if (!path.includes("/") && !legal) expect(landing).toContain(`href="/${path}"`);
   expect(landing).toContain('<footer class="site-foot">');
 });
+
+it("the page for an address that is no page links back in, and is left out of search", () => {
+  const missing = read("404.html");
+  expect(missing).toContain('<meta name="robots" content="noindex" />');
+  expect(missing).not.toContain('rel="canonical"');
+  for (const href of ["/", "/git", "/play"]) expect(missing).toContain(`href="${href}"`);
+  expect(missing).toContain('<footer class="site-foot">');
+});

@@ -1,7 +1,7 @@
 // The client is static files; the remote is the Phoenix app in ../server. In development and preview, /api is proxied
 // to it, so the browser sees one origin and the server needs no CORS; in production the server serves both (M11).
-// The pages: the landing page at /, the game at /play (ADR-0009), the maintainer's pulse at /stats (M13e), and the
-// pages about Git's output under /git (M16), listed in src/pages.js.
+// The pages: the landing page at /, the game at /play (ADR-0009), the maintainer's pulse at /stats (M13e), the pages
+// about Git's output under /git (M16), listed in src/pages.js, and 404.html, which the server sends for no page.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
@@ -127,6 +127,8 @@ export default defineConfig({
         landing: page("index.html"),
         play: page("play/index.html"),
         stats: page("stats/index.html"),
+        // the page for an address that is no page, which the server sends with a 404
+        "not-found": page("404.html"),
         ...Object.fromEntries(pages.map((p) => [p.path.replaceAll("/", "-"), page(`${p.path}/index.html`)])),
       },
     },
