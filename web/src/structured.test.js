@@ -27,8 +27,27 @@ describe("the structured data the build adds", () => {
     }
   });
 
-  it("adds nothing to the pages outside /git", () => {
-    for (const path of ["", "play", "teach", "teams", "new-to-git", "privacy", "404.html", "git/no-such-page"])
+  it("gives /teach, /teams and /new-to-git a breadcrumb: the home page, then the page", () => {
+    for (const path of ["teach", "teams", "new-to-git"]) {
+      const { title } = pages.find((p) => p.path === path);
+      const crumbs = parse(structuredData(path));
+      expect(crumbs["@type"]).toBe("BreadcrumbList");
+      expect(crumbs.itemListElement).toEqual([
+        { "@type": "ListItem", position: 1, name: "Git Game", item: "https://gitgame.online/" },
+        { "@type": "ListItem", position: 2, name: title, item: `https://gitgame.online/${path}` },
+      ]);
+    }
+  });
+
+  it("gives the home page a WebSite node with the NeuEra publisher", () => {
+    const site = parse(structuredData(""));
+    expect(site["@type"]).toBe("WebSite");
+    expect(site.url).toBe("https://gitgame.online/");
+    expect(site.publisher["@id"]).toBe("https://legal.neuera.app/#organization");
+  });
+
+  it("adds nothing to the other pages", () => {
+    for (const path of ["play", "privacy", "terms", "404.html", "git/no-such-page"])
       expect(structuredData(path)).toBe("");
   });
 });

@@ -1,12 +1,21 @@
 // The structured data (schema.org JSON-LD) the build adds to the pages under /git from the list in pages.js
 // (vite.config.js), so it can't disagree with them: on each page a breadcrumb, the door then the page, and on the door
-// the list of its pages. What each page is (a TechArticle) stays in the page's own JSON-LD.
-import { domain } from "./brand.js";
+// the list of its pages. The other doors (/teach, /teams, /new-to-git) get a breadcrumb from the home page, and the
+// home page a WebSite node. What each page is (a TechArticle, HowTo, ...) stays in the page's own JSON-LD.
+import { domain, name } from "./brand.js";
 import { pages } from "./pages.js";
 
 const door = { name: "What Git said", url: `https://${domain}/git` };
 const under = pages.filter((p) => p.path.startsWith("git/"));
 const url = (path) => `https://${domain}/${path}`;
+const doors = pages.filter((p) => !p.legal && !p.path.includes("/") && p.path !== "git");
+// The publisher, the same node on every NeuEra site.
+export const publisher = {
+  "@type": "Organization",
+  "@id": "https://legal.neuera.app/#organization",
+  name: "NeuEra Apps LLC",
+  url: "https://legal.neuera.app/",
+};
 
 // "<" escaped, so nothing in a name can close the script element early
 const script = (data) =>
@@ -14,6 +23,24 @@ const script = (data) =>
 
 // the JSON-LD for the page at /<path>, or "" for a page with none of its own here
 export function structuredData(path) {
+  if (path === "")
+    return script({
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name,
+      url: url(""),
+      publisher,
+    });
+  const top = doors.find((p) => p.path === path);
+  if (top)
+    return script({
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name, item: url("") },
+        { "@type": "ListItem", position: 2, name: top.title, item: url(top.path) },
+      ],
+    });
   if (path === "git")
     return script({
       "@context": "https://schema.org",
