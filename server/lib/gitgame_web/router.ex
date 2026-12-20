@@ -71,6 +71,7 @@ defmodule GitGameWeb.Router do
     get "/teach", ClientController, :teach
     get "/teams", ClientController, :teams
     get "/new-to-git", ClientController, :new_to_git
+    get "/about", ClientController, :about
     get "/privacy", ClientController, :privacy
     get "/terms", ClientController, :terms
   end

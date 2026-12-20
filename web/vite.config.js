@@ -34,10 +34,13 @@ const manifest = () =>
     icons: [{ src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
   });
 
-// Every page's footer ends in the source of the version running (the AGPL's offer), the privacy policy and the terms
-// (src/source.js), then the Git trademark notice (TRADEMARKS.md), all added here so a new page has them without asking.
+// Every page's footer ends in the about page, the source of the version running (the AGPL's offer), the privacy policy
+// and the terms (src/source.js), then the Git trademark notice (TRADEMARKS.md), all added here so a new page has them
+// without asking. The game's screens carry the source and the legal pages only (legalFoot).
 const notice = `<p class="trademark">${trademark.before}<a href="${trademark.href}">${trademark.owner}</a>${trademark.after}</p>`;
-const links = footLinks.map(({ href, text }) => `<a href="${href}">${text}</a>`).join("\n      ");
+const links = [...pages.filter((p) => p.foot).map((p) => ({ href: `/${p.path}`, text: p.path })), ...footLinks]
+  .map(({ href, text }) => `<a href="${href}">${text}</a>`)
+  .join("\n      ");
 const withFooter = (html) =>
   html.replace(/(<footer class="site-foot">[\s\S]*?)(\n?\s*<\/footer>)/, `$1\n      ${links}\n      ${notice}$2`);
 // A page whose header folds its links into "menu" gets the few lines that close it on Escape (src/menu.js).
