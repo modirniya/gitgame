@@ -27,6 +27,18 @@ describe("the structured data the build adds", () => {
     }
   });
 
+  it("makes /about an AboutPage published by NeuEra Apps LLC, with a breadcrumb: the home page, then the page", () => {
+    const page = parse(structuredData("about"));
+    expect(page["@type"]).toBe("AboutPage");
+    expect(page.url).toBe("https://gitgame.online/about");
+    expect(page.publisher).toEqual({ "@id": "https://legal.neuera.app/#organization" });
+    expect(page.breadcrumb["@type"]).toBe("BreadcrumbList");
+    expect(page.breadcrumb.itemListElement).toEqual([
+      { "@type": "ListItem", position: 1, name: "Git Game", item: "https://gitgame.online/" },
+      { "@type": "ListItem", position: 2, name: "About", item: "https://gitgame.online/about" },
+    ]);
+  });
+
   it("gives /teach, /teams and /new-to-git a breadcrumb: the home page, then the page", () => {
     for (const path of ["teach", "teams", "new-to-git"]) {
       const { title } = pages.find((p) => p.path === path);

@@ -1,0 +1,115 @@
+<!doctype html>
+<!-- The about page: what the game is, who it is for, who makes it and under what licence, in facts already stated on
+     the site and in the repository (README.md, the landing page, the terms). Every footer links it (vite.config.js).
+     Its JSON-LD, an AboutPage, is added by the build (src/structured.js). %BRAND% and %DOMAIN% come from src/brand.js
+     at build time (docs/branding.md). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#151a22" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3f6f9" />
+    <title>About · %BRAND%</title>
+    <meta
+      name="description"
+      content="What the free card game about Git is, who it is for, and who makes it: NeuEra Apps LLC, a small US company. Open source under the AGPL-3.0."
+    />
+    <link rel="canonical" href="https://%DOMAIN%/about" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="%BRAND%" />
+    <meta property="og:title" content="About · %BRAND%" />
+    <meta
+      property="og:description"
+      content="A free multiplayer card game whose rules are Git, made by NeuEra Apps LLC and open source under the AGPL-3.0."
+    />
+    <meta property="og:url" content="https://%DOMAIN%/about" />
+    <meta property="og:image" content="https://%DOMAIN%/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="%BRAND%: a terminal with git push rejected, and cards from the deck" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="stylesheet" href="/src/styles.css" />
+    <link rel="stylesheet" href="/src/landing.css" />
+    <link rel="stylesheet" href="/src/pages.css" />
+  </head>
+  <body>
+    <header class="site-head">
+      <a class="brand" href="/"
+        ><img src="/icon.svg" alt="" width="28" height="28" /><span class="word">%BRAND%</span></a
+      >
+      <nav class="links" aria-label="the site">
+        <a href="/new-to-git">new to Git?</a>
+        <a href="/git">what Git said</a>
+        <a href="/teach">teach</a>
+        <a href="/teams">teams</a>
+      </nav>
+      <details class="menu">
+        <summary class="button small">
+          menu <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        </summary>
+        <nav aria-label="the site, folded">
+          <a href="/new-to-git">new to Git?</a>
+          <a href="/git">what Git said</a>
+          <a href="/teach">teach</a>
+          <a href="/teams">teams</a>
+        </nav>
+      </details>
+      <a class="button primary small" href="/play">play</a>
+    </header>
+
+    <main class="page">
+      <h1>About %BRAND%</h1>
+      <p class="lede">
+        %BRAND% is an asynchronous multiplayer card game whose rules are Git. It is free, it runs in your browser, and
+        there is nothing to sign up for.
+      </p>
+
+      <section>
+        <h2>What it is</h2>
+        <p>
+          Two to five players race to ship commits to a shared <code>main</code>: commit, push, pull, rebase, resolve
+          conflicts, blame the bugs they can't see, and survive <code>git push --force</code>. There are no turns.
+          Everyone writes a pack for the day, and the remote resolves the day's packs together when it closes. A day can
+          be 60 seconds, 5 minutes or 24 hours, so a live game at lunch and a week-long game between standups are the
+          same game. Every command prints Git's own output, captured from a real Git.
+        </p>
+        <p>It is a beta, and the beta is the playtest: the rules are at v0.2 and will change with what people say.</p>
+      </section>
+
+      <section>
+        <h2>Who it's for</h2>
+        <p>
+          People who know Git enjoy the details. People who don't learn it without meaning to, and people who have never
+          written code can <a href="/new-to-git">start here</a>. There are pages for those who
+          <a href="/teach">teach Git</a> and for <a href="/teams">teams</a> who want a game inside a meeting.
+        </p>
+      </section>
+
+      <section>
+        <h2>Who makes it</h2>
+        <p>
+          %BRAND% is made and run by <a href="https://legal.neuera.app/">NeuEra Apps LLC</a>, a small US company. It is
+          non-commercial: no ads and nothing to buy.
+        </p>
+        <p>
+          It is open source under the AGPL-3.0, on <a href="https://github.com/modirniya/gitgame">GitHub</a>.
+          Contributions are welcome, including proposals for the rules. Much of it was written with AI and reviewed by
+          people; <a href="https://github.com/modirniya/gitgame/blob/main/AI_DISCLOSURE.md">here's how</a>.
+        </p>
+      </section>
+
+      <section class="again">
+        <h2>One tap to a game</h2>
+        <p><a class="button primary" href="/play">play now</a></p>
+      </section>
+    </main>
+
+    <footer class="site-foot">
+      <span>%BRAND%</span>
+      <a href="https://github.com/modirniya/gitgame/releases">releases</a>
+      <a href="https://legal.neuera.app">NeuEra Apps LLC</a>
+    </footer>
+  </body>
+</html>

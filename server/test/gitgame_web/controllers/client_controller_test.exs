@@ -27,6 +27,7 @@ defmodule GitGameWeb.ClientControllerTest do
     assert html_response(get(conn, ~p"/teach"), 200) =~ "<h1>Teach Git"
     assert html_response(get(conn, ~p"/teams"), 200) =~ "<h1>A 15-minute game"
     assert html_response(get(conn, ~p"/new-to-git"), 200) =~ "<h1>New to Git"
+    assert html_response(get(conn, ~p"/about"), 200) =~ "<h1>About Git Game"
     assert html_response(get(conn, ~p"/privacy"), 200) =~ "<h1>Privacy policy"
     assert html_response(get(conn, ~p"/terms"), 200) =~ "<h1>Terms of use"
     page = get(conn, "/git/non-fast-forward")
