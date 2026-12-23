@@ -25,8 +25,7 @@ defmodule GitGameWeb.PlayerController do
   end
 
   def create(conn, params) do
-    with :ok <- Spending.spend(conn, :player),
-         {:ok, player} <- Players.create_anonymous() do
+    with {:ok, player} <- Spending.paid(conn, :player, &Players.create_anonymous/0) do
       visit(conn, player, params)
       {token, expires_at} = Players.sign_in(player)
 

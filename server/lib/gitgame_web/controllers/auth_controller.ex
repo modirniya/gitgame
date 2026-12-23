@@ -27,9 +27,9 @@ defmodule GitGameWeb.AuthController do
     conn = delete_session(conn, :github)
 
     with %{} <- kept,
-         :ok <- Spending.spend(conn, :player),
          {:ok, account} <- GitHub.callback(callback_url(), kept, params),
-         {:ok, player} <- Players.link_github(conn.assigns.player, account) do
+         link = fn -> Players.link_github(conn.assigns.player, account) end,
+         {:ok, player} <- Spending.paid(conn, :player, link) do
       # the device's old session goes: it may have been an anonymous player's, and the device is now someone else
       Players.sign_out(conn.assigns.session_token)
       {token, expires_at} = Players.sign_in(player)

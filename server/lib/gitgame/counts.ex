@@ -27,6 +27,15 @@ defmodule GitGame.Counts do
     :ets.update_counter(@table, row, {2, n}, {row, 0, (window + 1) * seconds})
   end
 
+  @doc "Takes `n` back from `key`'s count, which never falls below nothing."
+  def take(key, n, seconds) do
+    window = div(System.system_time(:second), seconds)
+    if :ets.member(@table, {key, window}), do: take_from({key, window}, n)
+    :ok
+  end
+
+  defp take_from(row, n), do: :ets.update_counter(@table, row, {2, -n, 0, 0})
+
   @doc "How many seconds are left of the window of `seconds` that is open now."
   def left(seconds), do: seconds - rem(System.system_time(:second), seconds)
 

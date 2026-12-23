@@ -33,6 +33,8 @@ defmodule GitGame.Budget do
   def cost({:game, people, bots}),
     do: @game + @days * (@game_day + @person_day * min(people, 5) + @bot_day * min(bots, 5))
 
+  def cost({:game, people, bots, _day_length}), do: cost({:game, people, bots})
+
   def cost(:player), do: 2 * @kb
   def cost(:room), do: 2 * @kb
   def cost(:room_change), do: 1 * @kb
@@ -41,6 +43,38 @@ defmodule GitGame.Budget do
   def cost(:subscription), do: 6 * @kb
   def cost(:address), do: 2 * @kb
   def cost(:mark), do: 1 * @kb
+
+  @doc """
+  Pays for `what` (`spend/2`) and runs `run`, which stores it. If nothing was stored, because it couldn't be done or
+  had been already, the charge is given back: only what is really kept may use up a budget others share.
+  """
+  def paid(whose, what, run) do
+    with :ok <- spend(whose, what) do
+      try do
+        run.()
+      rescue
+        # the database refused it, or was away; after any other failure something may have been kept
+        e in [Postgrex.Error, Ecto.ConstraintError, DBConnection.ConnectionError] ->
+          give_back(whose, what)
+          reraise e, __STACKTRACE__
+      else
+        result ->
+          if nothing?(result), do: give_back(whose, what)
+          result
+      end
+    end
+  end
+
+  defp nothing?({:ok, :already}), do: true
+  defp nothing?(result), do: is_tuple(result) and elem(result, 0) == :error
+
+  defp give_back(whose, what) do
+    add_everyone(-cost(what))
+    for who <- whose, do: Counts.take(who, cost(what), @day)
+  end
+
+  @doc "How many seconds until the budgets start again."
+  def renewed_in, do: Counts.left(@day)
 
   @doc "Pays for `what` from the budget of each of `whose` (`{:network, n}`, `{:address, a}`, `{:player, id}`)."
   def spend(whose, what) do
@@ -96,8 +130,21 @@ defmodule GitGame.Budget do
     used = size + open_games()
     add_everyone(used - before)
 
+    if used > ceiling() * 3 / 4, do: warn(used)
+
     used
   end
+
+  # in time to make room, or to allow more, before anyone is refused; once a day
+  defp warn(used) do
+    if Counts.add({:nearly_full, nil}, 1, @day) == 1,
+      do:
+        Logger.warning(
+          "#{mb(used)} MB used, or promised to open games, of the #{mb(ceiling())} MB GitGame.Budget allows"
+        )
+  end
+
+  defp mb(bytes), do: round(bytes / @kb / @kb)
 
   # an open game always has a job waiting to close its day
   defp open_games do

@@ -40,8 +40,9 @@ defmodule GitGameWeb.GameController do
       ] ++ if(is_integer(params["seed"]), do: [seed: params["seed"]], else: [])
 
     with :ok <- names(people ++ bots),
-         :ok <- Spending.spend(conn, {:game, length(people), length(bots)}),
-         {:ok, %{id: id}} <- Games.create(people ++ bots, opts),
+         game = {:game, length(people), length(bots), opts[:day_length]},
+         {:ok, %{id: id}} <-
+           Spending.paid(conn, game, fn -> Games.create(people ++ bots, opts) end),
          {:ok, state} <- Games.load(id) do
       conn |> put_status(:created) |> view(state, id, nil)
     end
@@ -65,7 +66,7 @@ defmodule GitGameWeb.GameController do
 
   def send_pack(conn, %{"id" => id, "version" => version} = params) when is_integer(version) do
     pack = Map.take(params, ["ops", "discard"])
-    again = fn -> Spending.spend(conn, :pack_again) end
+    again = &Spending.paid(conn, :pack_again, &1)
 
     with {:ok, id} <- uuid(id),
          {:ok, held} <- Games.seats_held(id, conn.assigns.player.id),

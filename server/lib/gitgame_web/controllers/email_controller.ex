@@ -16,9 +16,10 @@ defmodule GitGameWeb.EmailController do
   def show(conn, _params), do: json(conn, view(Email.get(conn.assigns.player)))
 
   def update(conn, params) do
-    with :ok <- Spending.spend(conn, :address),
-         {:ok, a} <-
-           Email.set(conn.assigns.player, params["address"], Map.get(params, "digest", false)),
+    digest = Map.get(params, "digest", false)
+    set = fn -> Email.set(conn.assigns.player, params["address"], digest) end
+
+    with {:ok, a} <- Spending.paid(conn, :address, set),
          do: json(conn, view(a))
   end
 

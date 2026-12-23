@@ -7,10 +7,19 @@ defmodule GitGameWeb.Spending do
   """
   alias GitGame.Budget
 
-  def spend(conn, what) do
+  def spend(conn, what), do: Budget.spend(whose(conn, what), what)
+
+  @doc "Pays for `what` and runs `run`, which stores it, or gives the charge back (`GitGame.Budget.paid/3`)."
+  def paid(conn, what, run), do: Budget.paid(whose(conn, what), what, run)
+
+  defp whose(conn, what) do
     player = if p = conn.assigns[:player], do: [{:player, p.id}], else: []
-    Budget.spend([{:network, network(conn)}, {:address, address(conn)} | player], what)
+    long_games(conn, what) ++ [{:network, network(conn)}, {:address, address(conn)} | player]
   end
+
+  # a game with days a day long is promised its room under the ceiling for a week, so those have a budget of their own
+  defp long_games(conn, {:game, _, _, "correspondence"}), do: [{:long_games, network(conn)}]
+  defp long_games(_conn, _what), do: []
 
   def address(%{remote_ip: ip}) do
     case plain(ip) do

@@ -19,9 +19,9 @@ defmodule GitGame.Feedback do
 
   @doc """
   Keeps `body` as `player`'s note on game `id`, replacing one they left before: `{:ok, note}` or an error.
-  `pay` is asked before anything is stored (`GitGame.Budget`), and may refuse.
+  `paying` is handed the storing of it, to have it paid for (`GitGame.Budget`).
   """
-  def put(player, id, body, pay \\ fn -> :ok end) do
+  def put(player, id, body, paying \\ & &1.()) do
     with {:ok, held} <- Games.seats_held(id, player.id),
          :ok <-
            if(held == [],
@@ -34,13 +34,14 @@ defmodule GitGame.Feedback do
              do: :ok,
              else: {:error, :not_over, "fatal: the game isn't over yet"}
            ),
-         {:ok, body} <- clean(body),
-         :ok <- pay.() do
-      Repo.insert(%Note{player_id: player.id, game_id: id, body: body},
-        on_conflict: {:replace, [:body, :updated_at]},
-        conflict_target: [:player_id, :game_id],
-        returning: true
-      )
+         {:ok, body} <- clean(body) do
+      paying.(fn ->
+        Repo.insert(%Note{player_id: player.id, game_id: id, body: body},
+          on_conflict: {:replace, [:body, :updated_at]},
+          conflict_target: [:player_id, :game_id],
+          returning: true
+        )
+      end)
     end
   end
 

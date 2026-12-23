@@ -20,31 +20,26 @@ defmodule GitGameWeb.RoomController do
   def action(conn, _opts), do: apply(__MODULE__, action_name(conn), [conn, conn.params])
 
   def create(conn, _params) do
-    with :ok <- Spending.spend(conn, :room),
-         {:ok, room} <- Rooms.open(conn.assigns.player),
+    with {:ok, room} <- Spending.paid(conn, :room, fn -> Rooms.open(conn.assigns.player) end),
          do: conn |> put_status(:created) |> show_room(room)
   end
 
   def show(conn, %{"code" => code}), do: reply(conn, code)
 
   def join(conn, %{"code" => code}) do
-    with :ok <- Spending.spend(conn, :room_change),
-         {:ok, _} <- Rooms.join(code, conn.assigns.player),
-         do: reply(conn, code)
+    join = fn -> Rooms.join(code, conn.assigns.player) end
+    with {:ok, _} <- Spending.paid(conn, :room_change, join), do: reply(conn, code)
   end
 
   def update(conn, %{"code" => code} = params) do
-    with :ok <- Spending.spend(conn, :room_change),
-         {:ok, _} <-
-           Rooms.update(code, conn.assigns.player, Map.take(params, ["bots", "day_length"])),
-         do: reply(conn, code)
+    attrs = Map.take(params, ["bots", "day_length"])
+    update = fn -> Rooms.update(code, conn.assigns.player, attrs) end
+    with {:ok, _} <- Spending.paid(conn, :room_change, update), do: reply(conn, code)
   end
 
   def start(conn, %{"code" => code}) do
-    # a room's seats, people's and bots', are never more than a game's
-    with :ok <- Spending.spend(conn, {:game, 5, 0}),
-         {:ok, _game} <- Rooms.start(code, conn.assigns.player),
-         do: reply(conn, code)
+    paying = &Spending.paid(conn, &1, &2)
+    with {:ok, _game} <- Rooms.start(code, conn.assigns.player, paying), do: reply(conn, code)
   end
 
   defp reply(conn, code) do

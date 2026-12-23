@@ -3,11 +3,25 @@ defmodule GitGameWeb.SpendingTest do
   # it lowers the limits every other test relies on
   use GitGameWeb.ConnCase, async: false
   import Ecto.Query
+  import ExUnit.CaptureLog
   alias GitGame.{Beta, Budget, Counts, Feedback, Games, Repo}
   alias GitGameWeb.Spending
 
   @kb 1024
-  @plenty %{player: 1.0e12, address: 1.0e12, network: 1.0e12}
+  @plenty %{player: 1.0e12, address: 1.0e12, network: 1.0e12, long_games: 1.0e12}
+
+  @pays [
+    {:post, "/api/players"},
+    {:post, "/api/games"},
+    {:post, "/api/games/:id/packs"},
+    {:put, "/api/games/:id/feedback"},
+    {:put, "/api/email"},
+    {:post, "/api/push/subscriptions"},
+    {:post, "/api/rooms"},
+    {:patch, "/api/rooms/:code"},
+    {:post, "/api/rooms/:code/join"},
+    {:post, "/api/rooms/:code/start"}
+  ]
 
   setup do
     for key <- [:budgets, :storage_mb, :streams] do
@@ -189,6 +203,146 @@ defmodule GitGameWeb.SpendingTest do
     for t <- [two, three, four], do: Task.shutdown(t)
   end
 
+  # what `ip`'s address has been charged today
+  defp charged(ip),
+    do: Counts.add({:address, Spending.address(%{remote_ip: ip})}, 0, 24 * 3600)
+
+  test "what stores nothing costs nothing, whatever the route", %{ip: ip} do
+    conn = signed_in(ip)
+    {a, b, c, d, e, f, g, _} = ip
+    guest_ip = {a, b, c, d + 1, e, f, g, 1}
+    guest = signed_in(guest_ip)
+    me = conn |> json_response(201) |> get_in(["player", "handle"])
+    nul = "a" <> <<0>>
+
+    open =
+      conn |> again(ip) |> post(~p"/api/games", %{"hotseat" => ["raj"]}) |> json_response(201)
+
+    pack = %{"version" => 1, "ops" => [], "seat" => me}
+
+    assert conn
+           |> again(ip)
+           |> post(~p"/api/games/#{open["id"]}/packs", pack)
+           |> json_response(202)
+
+    {:ok, %{id: over}} =
+      Games.create([me, "hal"], bots: ["hal"], holders: %{me => player_id(conn)}, seed: 7)
+
+    for _ <- 1..12, do: Games.close_day(over)
+
+    %{"code" => code} = conn |> again(ip) |> post(~p"/api/rooms") |> json_response(201)
+    %{"code" => theirs} = guest |> again(guest_ip) |> post(~p"/api/rooms") |> json_response(201)
+    fcm = "https://fcm.googleapis.com/"
+
+    # each with the status it answers, or :raises for what the database itself refuses
+    tries = [
+      {:post, "/api/games", %{"bots" => ~w(a b c d e f)}, 422},
+      {:post, "/api/games", %{"bots" => ["b"], "seed" => -1}, 422},
+      {:post, "/api/games", %{"bots" => ["b"], "day_length" => "year"}, 422},
+      {:post, "/api/games", %{"bots" => ["b"], "day_length" => %{"a" => 1}}, 422},
+      {:post, "/api/games", %{"bots" => ["b"], "day_length" => 5}, 422},
+      {:post, "/api/games", %{"bots" => %{"a" => 1}}, 422},
+      {:post, "/api/games", %{"hotseat" => [me]}, 422},
+      {:post, "/api/games", %{"hotseat" => [nul]}, :raises},
+      {:post, "/api/games/#{open["id"]}/packs", %{pack | "ops" => [%{"op" => "rm -rf"}]}, 422},
+      {:post, "/api/games/#{open["id"]}/packs",
+       %{pack | "ops" => [%{"op" => "commit", "message" => nul}]}, :raises},
+      {:post, "/api/games/#{open["id"]}/packs", %{pack | "version" => 9}, 409},
+      {:put, "/api/games/#{open["id"]}/feedback", %{"body" => "early"}, 409},
+      {:put, "/api/games/#{over}/feedback", %{"body" => ""}, 422},
+      {:put, "/api/email", %{"address" => "not one"}, 422},
+      {:put, "/api/email", %{"address" => nul <> "@example.com"}, :raises},
+      {:post, "/api/push/subscriptions", %{"endpoint" => "https://example.com/"}, 422},
+      {:post, "/api/push/subscriptions", %{"endpoint" => fcm <> nul}, :raises},
+      {:patch, "/api/rooms/nosuch", %{"bots" => 1}, 404},
+      {:patch, "/api/rooms/#{code}", %{"bots" => 9}, 422},
+      {:patch, "/api/rooms/#{code}", %{"bots" => 1.5}, 422},
+      {:patch, "/api/rooms/#{code}", %{"day_length" => []}, 422},
+      {:post, "/api/rooms/%00/start", %{}, :raises},
+      {:patch, "/api/rooms/#{theirs}", %{"bots" => 1}, 403},
+      {:post, "/api/rooms/nosuch/join", %{}, 404},
+      # already in it
+      {:post, "/api/rooms/#{code}/join", %{}, 200},
+      {:post, "/api/rooms/nosuch/start", %{}, 404},
+      {:post, "/api/rooms/#{code}/start", %{}, 422},
+      {:post, "/api/rooms/#{theirs}/start", %{}, 403}
+    ]
+
+    before = charged(ip)
+    assert before > 0
+
+    for {verb, path, body, status} <- tries do
+      ask = fn -> conn |> again(ip) |> dispatch(@endpoint, verb, path, body) end
+
+      if status == :raises,
+        do: assert_raise(Postgrex.Error, ask),
+        else: assert(json_response(ask.(), status))
+
+      assert {path, body, charged(ip)} == {path, body, before}
+    end
+
+    # every route that pays is here, but the two that have nothing to refuse
+    tried = for {verb, path, _, _} <- tries, uniq: true, do: {verb, route(verb, path)}
+
+    assert Enum.sort(tried ++ [{:post, "/api/players"}, {:post, "/api/rooms"}]) ==
+             Enum.sort(@pays)
+
+    # linking GitHub is a GET: refused there, and started nowhere
+    flow = conn |> again(ip) |> get(~p"/api/auth/github")
+    flow |> again(ip) |> get(~p"/api/auth/github/callback?error=access_denied")
+    flow |> again(ip) |> get(~p"/api/auth/github/callback?code=octo-42&state=x")
+    assert charged(ip) == before
+  end
+
+  defp player_id(conn),
+    do: conn |> json_response(201) |> get_in(["player", "id"])
+
+  defp route(verb, path) do
+    verb = verb |> to_string() |> String.upcase()
+    Phoenix.Router.route_info(GitGameWeb.Router, verb, path, "localhost").route
+  end
+
+  test "starting a room's game costs the seats it has", %{ip: ip} do
+    conn = signed_in(ip)
+    %{"code" => code} = conn |> again(ip) |> post(~p"/api/rooms") |> json_response(201)
+    conn |> again(ip) |> patch(~p"/api/rooms/#{code}", %{"bots" => 2}) |> json_response(200)
+
+    before = charged(ip)
+    assert conn |> again(ip) |> post(~p"/api/rooms/#{code}/start") |> json_response(200)
+    assert charged(ip) - before == Budget.cost({:game, 1, 2})
+  end
+
+  test "games with days a day long have a budget of their own, a network's", %{ip: ip} do
+    conn = signed_in(ip)
+    limit(%{long_games: Budget.cost({:game, 1, 1})})
+    long = %{"bots" => ["bot"], "day_length" => "correspondence"}
+    make = fn body -> conn |> again(ip) |> post(~p"/api/games", body) end
+
+    assert long |> make.() |> json_response(201)
+    assert long |> make.() |> json_response(429)
+    assert %{long | "day_length" => "live"} |> make.() |> json_response(201)
+  end
+
+  test "a budget's refusal says when to try again", %{ip: ip} do
+    conn = signed_in(ip)
+    limit(%{address: 1})
+    refused = conn |> again(ip) |> post(~p"/api/rooms")
+    assert json_response(refused, 429)
+    assert [seconds] = get_resp_header(refused, "retry-after")
+    assert String.to_integer(seconds) in 1..(24 * 3600)
+  end
+
+  test "the log says once a day that three quarters of the ceiling are used" do
+    :ets.match_delete(Counts, {{{:nearly_full, :_}, :_}, :_, :_})
+    used = Budget.measure()
+    Application.put_env(:gitgame, :storage_mb, used / (1024 * 1024) * 1.2)
+    # shown by this module alone: the tests log only errors
+    Logger.put_module_level(Budget, :warning)
+    on_exit(fn -> Logger.delete_module_level(Budget) end)
+    log = capture_log(fn -> for _ <- 1..3, do: Budget.measure() end)
+    assert length(String.split(log, "MB GitGame.Budget allows")) == 2
+  end
+
   test "a network out of budget leaves no count for each address it tries" do
     limit(%{network: 1})
     before = :ets.info(Counts, :size)
@@ -214,19 +368,6 @@ defmodule GitGameWeb.SpendingTest do
 
   # A new way to write must be thought about here: does it add to the database, and who pays?
   test "every address that writes is known, and pays or adds nothing" do
-    pays = [
-      {:post, "/api/players"},
-      {:post, "/api/games"},
-      {:post, "/api/games/:id/packs"},
-      {:put, "/api/games/:id/feedback"},
-      {:put, "/api/email"},
-      {:post, "/api/push/subscriptions"},
-      {:post, "/api/rooms"},
-      {:patch, "/api/rooms/:code"},
-      {:post, "/api/rooms/:code/join"},
-      {:post, "/api/rooms/:code/start"}
-    ]
-
     only_removes = [
       {:delete, "/api/session"},
       {:delete, "/api/email"},
@@ -235,6 +376,6 @@ defmodule GitGameWeb.SpendingTest do
     ]
 
     writes = for r <- GitGameWeb.Router.__routes__(), r.verb != :get, do: {r.verb, r.path}
-    assert Enum.sort(writes) == Enum.sort(pays ++ only_removes)
+    assert Enum.sort(writes) == Enum.sort(@pays ++ only_removes)
   end
 end

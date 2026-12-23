@@ -105,8 +105,13 @@ defmodule GitGame.Stats do
           select: j.args["game_id"]
       )
 
-    from(g in games, where: g.id in ^ids)
-    |> Repo.all()
-    |> Enum.count(&(Games.history(&1).state.game.released == nil))
+    # a few at a time: each brings its rules and its log
+    ids
+    |> Enum.chunk_every(20)
+    |> Enum.sum_by(fn some ->
+      from(g in games, where: g.id in ^some)
+      |> Repo.all()
+      |> Enum.count(&(Games.history(&1).state.game.released == nil))
+    end)
   end
 end

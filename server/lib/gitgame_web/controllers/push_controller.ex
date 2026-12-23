@@ -20,8 +20,9 @@ defmodule GitGameWeb.PushController do
     do: {:error, :unauthorized, "fatal: not signed in"}
 
   def subscribe(conn, params) do
-    with :ok <- Spending.spend(conn, :subscription),
-         :ok <- Push.subscribe(conn.assigns.player, params),
+    subscribe = fn -> Push.subscribe(conn.assigns.player, params) end
+
+    with :ok <- Spending.paid(conn, :subscription, subscribe),
          do: send_resp(conn, :no_content, "")
   end
 

@@ -114,11 +114,11 @@ defmodule GitGame.Games do
   end
 
   @doc """
-  A game's record, its raw log (each event with when it was written), and what the log folds to: what the beta report
-  (M12) reads, since it needs when packs were sent as well as how they went.
+  A game's record, its log (each event with when it was written, without the packs that later ones replaced), and what
+  the log folds to: what the beta report (M12) reads, since it needs when packs were sent as well as how they went.
   """
   def history(%Record{} = record) do
-    events = Repo.all(from e in Event, where: e.game_id == ^record.id, order_by: e.seq)
+    events = events(record.id)
     %{record: record, events: events, state: fold(record, events)}
   end
 
@@ -215,9 +215,10 @@ defmodule GitGame.Games do
 
   @doc """
   Stores `player`'s pack for the open day, replacing any earlier one. `json` is the pack as it arrived. `again` is
-  asked, and may refuse, only when it replaces one: a day's first pack was paid for with the game (`GitGame.Budget`).
+  handed the storing of it only when it replaces one, to have it paid for: a day's first pack was paid for with the
+  game (`GitGame.Budget`).
   """
-  def send_pack(id, player, version, json, again \\ fn -> :ok end) do
+  def send_pack(id, player, version, json, again \\ & &1.()) do
     locked(id, fn record, state ->
       p = state.game.players[player]
 
@@ -235,12 +236,11 @@ defmodule GitGame.Games do
           {:error, :left, "fatal: #{player} has left the company"}
 
         true ->
-          with :ok <- replacing(state, player, again), do: store_pack(record, state, player, json)
+          store = fn -> store_pack(record, state, player, json) end
+          if player in state.sent, do: again.(store), else: store.()
       end
     end)
   end
-
-  defp replacing(state, player, again), do: if(player in state.sent, do: again.(), else: :ok)
 
   defp store_pack(record, state, player, json) do
     with {:ok, _} <- Pack.decode(json, state.game.rules.pack_max_ops),

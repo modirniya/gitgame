@@ -20,10 +20,9 @@ defmodule GitGameWeb.FeedbackController do
     do: {:error, :unauthorized, "fatal: not signed in"}
 
   def update(conn, %{"id" => id} = params) do
-    with {:ok, note} <-
-           Feedback.put(conn.assigns.player, id, params["body"], fn ->
-             Spending.spend(conn, :note)
-           end),
+    paying = &Spending.paid(conn, :note, &1)
+
+    with {:ok, note} <- Feedback.put(conn.assigns.player, id, params["body"], paying),
          do: json(conn, %{body: note.body, max: Feedback.max_length()})
   end
 end

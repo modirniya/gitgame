@@ -182,7 +182,9 @@ defmodule GitGame.GamesTest do
     assert a.game == b.game
     assert hd(a.days).log == hd(b.days).log
     assert a.version == 23
-    assert length(Games.history(Repo.get!(Record, id)).events) == 23
+    # and so do the maintainer's pages, which read every game; the log itself keeps them all
+    assert length(Games.history(Repo.get!(Record, id)).events) == 4
+    assert Repo.aggregate(from(e in Event, where: e.game_id == ^id), :count) == 23
   end
 
   test "a pack is a few hundred bytes: one far longer is refused, and nothing is stored" do

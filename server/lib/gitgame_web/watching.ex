@@ -16,7 +16,7 @@ defmodule GitGameWeb.Watching do
 
     if Enum.all?(keys, fn {kind, _} = key -> open(key) <= limits[kind] end),
       do: stream.(),
-      else: {:error, :too_much, "fatal: too many tabs are following games from here"}
+      else: {:error, :too_many, "fatal: too many tabs are following games from here"}
   after
     # one connection can carry many requests, so its process may outlive the stream
     for key <- Registry.keys(__MODULE__, self()), do: Registry.unregister(__MODULE__, key)
