@@ -18,6 +18,7 @@ Limits that count what is stored, not only how often someone asks.
 - One address may make 240 players an hour, up from 60.
 - The log keeps of a pack only what the rules read. Games already played replay as they did.
 - A game is read without the packs that were sent again and replaced, a few games at a time, and the number of open live streams is limited.
+- When many are asking at once, turns are shared out between networks, and sending a pack has turns of its own, so a crowd in one place doesn't hold up games elsewhere.
 - A note after a game is at most 4,000 bytes as well as 1,000 characters, and a player's notifications go to their ten newest browsers.
 - A seat's name in a hotseat game is at most 60 bytes, and a seed at most the largest the server deals itself: larger ones used to fail with a server error.
 - A replay read by people who aren't signed in is counted once a day for each game.

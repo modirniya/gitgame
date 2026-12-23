@@ -8,6 +8,8 @@ defmodule GitGameWeb.SpendingTest do
   alias GitGameWeb.Spending
 
   @kb 1024
+  # a day of a game for two people
+  @two 6 * @kb
   @plenty %{player: 1.0e12, address: 1.0e12, network: 1.0e12, long_games: 1.0e12}
 
   @pays [
@@ -161,13 +163,31 @@ defmodule GitGameWeb.SpendingTest do
     before = Budget.measure()
     {:ok, %{id: id}} = Games.create(["ana", "raj"], seed: 1)
     # the database grows a page at a time, so it may have grown too
-    assert Budget.measure() - before >= Budget.cost({:game, 2, 0})
+    assert Budget.measure() - before >= 12 * @two
 
     Repo.update_all(from(j in Oban.Job, where: j.args["game_id"] == ^id),
       set: [state: "completed"]
     )
 
-    assert Budget.measure() - before < Budget.cost({:game, 2, 0})
+    assert Budget.measure() - before < 12 * @two
+  end
+
+  test "an open game is promised room for the days it has left, of those its day length gives it" do
+    before = Budget.measure()
+    size = db_size()
+    {:ok, %{id: id}} = Games.create(["ana", "raj"], seed: 1, day_length: "correspondence")
+    grown = fn -> Budget.measure() - before - (db_size() - size) end
+    assert grown.() == 7 * @two
+    Games.close_day(id)
+    assert grown.() == 6 * @two
+    for _ <- 3..7, do: Games.close_day(id)
+    # over: its last job still waits to find that out
+    assert grown.() == @two
+  end
+
+  defp db_size do
+    %{rows: [[size]]} = Repo.query!("SELECT pg_database_size(current_database())")
+    size
   end
 
   test "of many signed-out people opening a replay at once, one is marked" do

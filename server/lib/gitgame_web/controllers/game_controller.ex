@@ -11,14 +11,17 @@ defmodule GitGameWeb.GameController do
   use GitGameWeb, :controller
   alias GitGame.{Beta, Bot, Games}
   alias GitGame.Games.View
-  alias GitGameWeb.Spending
+  alias GitGameWeb.{Spending, Turns}
 
   action_fallback GitGameWeb.FallbackController
 
   plug :signed_in when action in [:index, :create, :send_pack, :hint]
   plug GitGameWeb.Plugs.RateLimit, [bucket: :games, by: :player] when action == :create
 
-  def action(conn, _opts), do: GitGameWeb.Turns.action(conn, __MODULE__)
+  def action(%{private: %{phoenix_action: :send_pack}} = conn, _opts),
+    do: Turns.action(conn, __MODULE__, Turns.Packs)
+
+  def action(conn, _opts), do: Turns.action(conn, __MODULE__)
 
   # Your games (M9c): the ones waiting on your pack first.
   def index(conn, _params), do: json(conn, %{games: Games.list_for(conn.assigns.player.id)})

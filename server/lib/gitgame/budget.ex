@@ -9,13 +9,13 @@ defmodule GitGame.Budget do
   sending it again, or starting something new, can be refused.
 
   Above the budgets is a ceiling for everyone together (`config :gitgame, :storage_mb`), against the size the
-  database really has, plus all that the games still open may add. At the ceiling nothing new is taken, from anyone,
-  and the games under way are played to their end.
+  database really has, plus all that the games still open may add in the days they have left. At the ceiling nothing
+  new is taken, from anyone, and the games under way are played to their end.
   """
   use GenServer
   import Ecto.Query
   require Logger
-  alias GitGame.{Counts, Repo}
+  alias GitGame.{Counts, Repo, Rules}
   alias GitGame.Games.Record
 
   @day 24 * 3600
@@ -31,7 +31,7 @@ defmodule GitGame.Budget do
   @bot_day 1 * @kb
 
   def cost({:game, people, bots}),
-    do: @game + @days * (@game_day + @person_day * min(people, 5) + @bot_day * min(bots, 5))
+    do: @game + @days * day(people, bots)
 
   def cost({:game, people, bots, _day_length}), do: cost({:game, people, bots})
 
@@ -43,6 +43,9 @@ defmodule GitGame.Budget do
   def cost(:subscription), do: 6 * @kb
   def cost(:address), do: 2 * @kb
   def cost(:mark), do: 1 * @kb
+
+  defp day(people, bots),
+    do: @game_day + @person_day * min(people, 5) + @bot_day * min(bots, 5)
 
   @doc """
   Pays for `what` (`spend/2`) and runs `run`, which stores it. If nothing was stored, because it couldn't be done or
@@ -146,27 +149,34 @@ defmodule GitGame.Budget do
 
   defp mb(bytes), do: round(bytes / @kb / @kb)
 
-  # an open game always has a job waiting to close its day
+  # An open game always has a job waiting to close its day, the last of its jobs. What it has stored is in the
+  # database's size; the days from that one on are not, and take three quarters of this at the most.
   defp open_games do
     open =
       from j in Oban.Job,
         where:
           j.worker == "GitGame.Games.CloseDay" and
             j.state in ["scheduled", "available", "executing", "retryable"],
-        distinct: true,
-        select: %{id: type(fragment("(?->>'game_id')::uuid", j.args), :binary_id)}
+        group_by: fragment("1"),
+        select: %{
+          id: type(fragment("(?->>'game_id')::uuid", j.args), :binary_id),
+          day: max(type(fragment("(?->>'day')::int", j.args), :integer))
+        }
+
+    last = Rules.load!().final_day
 
     Repo.all(
       from r in Record,
         join: o in subquery(open),
         on: o.id == r.id,
-        group_by: [
-          fragment("cardinality(?)", r.seats),
-          fragment("cardinality(?)", r.bots)
-        ],
-        select: {fragment("cardinality(?)", r.seats), fragment("cardinality(?)", r.bots), count()}
+        group_by: [fragment("1"), fragment("2"), r.day_length, o.day],
+        select:
+          {fragment("cardinality(?)", r.seats), fragment("cardinality(?)", r.bots), r.day_length,
+           o.day, count()}
     )
-    |> Enum.sum_by(fn {seats, bots, games} -> games * cost({:game, seats - bots, bots}) end)
+    |> Enum.sum_by(fn {seats, bots, length, day, games} ->
+      games * max(Map.get(last, length, @days) - day + 1, 1) * day(seats - bots, bots)
+    end)
   end
 
   def start_link(_), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)

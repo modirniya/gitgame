@@ -3,14 +3,17 @@ defmodule GitGameWeb.TurnsTest do
   use GitGameWeb.ConnCase, async: false
   alias GitGameWeb.Turns
 
-  defp at(n), do: %{build_conn() | remote_ip: {10, 7, div(n, 250), rem(n, 250)}}
+  # each from a network of its own
+  defp at(n), do: %{build_conn() | remote_ip: {10, 7 + div(n, 250), rem(n, 250), 1}}
 
   # someone with a turn, or waiting for one, until told to go
-  defp person(n) do
+  defp person(n), do: person(n, at(n))
+
+  defp person(n, conn) do
     me = self()
 
     spawn(fn ->
-      send(me, {n, Turns.enter(at(n))})
+      send(me, {n, Turns.enter(conn)})
       receive do: (:go -> Turns.leave())
       receive do: (:never -> :ok)
     end)
@@ -53,6 +56,45 @@ defmodule GitGameWeb.TurnsTest do
         do: assert_raise(Postgrex.Error, fn -> post(conn, ~p"/api/games/#{id}/packs", pack) end)
 
     assert conn |> get(~p"/api/games/#{id}") |> json_response(200)
+  end
+
+  test "a newcomer's turn comes before the next of a network that has all of them" do
+    near = for n <- 1..20, do: person(n, %{at(n) | remote_ip: {8193, 7, 8, n, 0, 0, 0, 1}})
+    had = for _ <- 1..8, do: assert_receive({_, :ok})
+    newcomer = person(30)
+    :sys.get_state(Turns)
+    Process.sleep(5)
+
+    {n, :ok} = hd(had)
+    send(Enum.at(near, n - 1), :go)
+    assert_receive {30, :ok}
+    refute_receive {_, _}, 20
+
+    for p <- [newcomer | near], do: Process.exit(p, :kill)
+    Process.sleep(50)
+    assert :sys.get_state(Turns).here == %{}
+  end
+
+  test "one network can't fill the line, and packs are sent past a line that is full" do
+    conn = post(at(5), ~p"/api/players")
+    %{"id" => id} = conn |> post(~p"/api/games", %{"bots" => ["bot"]}) |> json_response(201)
+
+    # 1,008 at once from eight /64s of one /48, then as many as fit from anywhere
+    near =
+      for n <- 1..1008, do: person(n, %{at(n) | remote_ip: {8193, 7, 7, rem(n, 8), 0, 0, 0, 1}})
+
+    Process.sleep(50)
+    assert map_size(:sys.get_state(Turns).here) == 400
+    far = for n <- 1..608, do: person(n)
+    Process.sleep(50)
+    assert {:error, :full, _} = Turns.enter(at(900))
+
+    pack = %{"version" => 1, "ops" => []}
+    assert conn |> post(~p"/api/games/#{id}/packs", pack) |> json_response(202)
+
+    for p <- near ++ far, do: Process.exit(p, :kill)
+    Process.sleep(50)
+    assert :sys.get_state(Turns).here == %{}
   end
 
   test "one address can't fill the line, and a full line says so at once" do
