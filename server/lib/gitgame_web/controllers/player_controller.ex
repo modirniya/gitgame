@@ -7,8 +7,12 @@ defmodule GitGameWeb.PlayerController do
   alias GitGame.{Beta, GitHub, Players}
   alias GitGame.Players.Player
   alias GitGameWeb.Plugs.Identity
+  alias GitGameWeb.Spending
 
   action_fallback GitGameWeb.FallbackController
+
+  plug GitGameWeb.Plugs.RateLimit,
+       [bucket: :network_players, by: :network] when action == :create
 
   plug GitGameWeb.Plugs.RateLimit, [bucket: :players, by: :ip] when action == :create
 
@@ -16,13 +20,14 @@ defmodule GitGameWeb.PlayerController do
   # brought it back, once notifications exist. A device already signed in keeps its player: pressing "play" twice
   # never makes two of you.
   def create(%{assigns: %{player: %Player{} = player}} = conn, params) do
-    Beta.visit(player, params["via"])
+    visit(conn, player, params)
     json(conn, me(player))
   end
 
   def create(conn, params) do
-    with {:ok, player} <- Players.create_anonymous() do
-      Beta.visit(player, params["via"])
+    with :ok <- Spending.spend(conn, :player),
+         {:ok, player} <- Players.create_anonymous() do
+      visit(conn, player, params)
       {token, expires_at} = Players.sign_in(player)
 
       conn
@@ -33,11 +38,14 @@ defmodule GitGameWeb.PlayerController do
   end
 
   def show(%{assigns: %{player: %Player{} = player}} = conn, params) do
-    Beta.visit(player, params["via"])
+    visit(conn, player, params)
     json(conn, me(player))
   end
 
   def show(_conn, _params), do: {:error, :unauthorized, "fatal: not signed in"}
+
+  defp visit(conn, player, params),
+    do: Beta.visit(player, params["via"], fn -> Spending.spend(conn, :mark) end)
 
   # whether this server can link GitHub at all, so the client offers it only where it can
   defp me(player), do: %{player: Player.public(player), link_github: GitHub.enabled?()}

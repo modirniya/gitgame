@@ -10,7 +10,9 @@ defmodule GitGameWeb.FallbackController do
     invalid: :unprocessable_entity,
     unauthorized: :unauthorized,
     not_a_player: :forbidden,
-    left: :forbidden
+    left: :forbidden,
+    too_much: :too_many_requests,
+    full: :service_unavailable
   }
 
   def call(conn, {:error, :not_found}),

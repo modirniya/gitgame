@@ -5,6 +5,7 @@ defmodule GitGameWeb.PushController do
   """
   use GitGameWeb, :controller
   alias GitGame.Push
+  alias GitGameWeb.Spending
 
   action_fallback GitGameWeb.FallbackController
 
@@ -19,7 +20,9 @@ defmodule GitGameWeb.PushController do
     do: {:error, :unauthorized, "fatal: not signed in"}
 
   def subscribe(conn, params) do
-    with :ok <- Push.subscribe(conn.assigns.player, params), do: send_resp(conn, :no_content, "")
+    with :ok <- Spending.spend(conn, :subscription),
+         :ok <- Push.subscribe(conn.assigns.player, params),
+         do: send_resp(conn, :no_content, "")
   end
 
   def unsubscribe(%{assigns: %{player: nil}}, _params),

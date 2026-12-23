@@ -32,9 +32,20 @@ config :swoosh, api_client: false, local: false
 
 config :gitgame, rules_dir: Path.expand("../../rules", __DIR__)
 
-# Per hour: new players from one address, and games and rooms made by one player (GitGameWeb.Plugs.RateLimit). A
-# classroom behind one address makes a few dozen players; a script makes thousands.
-config :gitgame, rate_limits: %{players: 60, games: 120, emails: 10}
+# Per hour: new players from one address and one network, and games and rooms made by one player
+# (GitGameWeb.Plugs.RateLimit). A full lecture room behind one address makes a hundred or two; a script makes thousands.
+config :gitgame, rate_limits: %{players: 240, network_players: 480, games: 120, emails: 10}
+
+# What may be added to the database in a day, in bytes, by one player, one address and one network (GitGame.Budget). A
+# game against the bot costs 74 KB of it at most, so an address has room for a class of 60 for two hours and more.
+config :gitgame,
+  budgets: %{player: 10_000_000, address: 40_000_000, network: 80_000_000}
+
+# The most the database may hold, whoever is asking (GitGame.Budget); GITGAME_STORAGE_MB in production.
+config :gitgame, storage_mb: 400
+
+# Live streams open at once (GitGameWeb.Watching), below the 2,000 connections fly.toml allows.
+config :gitgame, streams: %{address: 300, network: 600, all: 1_500}
 
 config :gitgame,
   namespace: GitGame,

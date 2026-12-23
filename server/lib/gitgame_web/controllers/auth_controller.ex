@@ -9,6 +9,7 @@ defmodule GitGameWeb.AuthController do
   require Logger
   alias GitGame.{GitHub, Players}
   alias GitGameWeb.Plugs.Identity
+  alias GitGameWeb.Spending
 
   action_fallback GitGameWeb.FallbackController
 
@@ -26,6 +27,7 @@ defmodule GitGameWeb.AuthController do
     conn = delete_session(conn, :github)
 
     with %{} <- kept,
+         :ok <- Spending.spend(conn, :player),
          {:ok, account} <- GitHub.callback(callback_url(), kept, params),
          {:ok, player} <- Players.link_github(conn.assigns.player, account) do
       # the device's old session goes: it may have been an anonymous player's, and the device is now someone else

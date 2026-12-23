@@ -10,20 +10,33 @@ defmodule GitGameWeb.LiveController do
   """
   use GitGameWeb, :controller
   alias GitGame.{Games, Rooms, Signal}
+  alias GitGameWeb.{Turns, Watching}
 
   action_fallback GitGameWeb.FallbackController
 
   # A comment line now and then, so proxies don't take a quiet day for a dead connection.
   @keepalive :timer.seconds(25)
 
-  def show(conn, %{"id" => id}) do
+  def show(conn, %{"id" => id}), do: Watching.watch(conn, fn -> game(conn, id) end)
+  def room(conn, %{"code" => code}), do: Watching.watch(conn, fn -> gathering(conn, code) end)
+
+  defp game(conn, id) do
     with {:ok, id} <- Ecto.UUID.cast(id) |> found(id),
          :ok <- Signal.subscribe({:game, id}),
-         {:ok, state} <- Games.load(id),
-         do: open(conn, state.game.released != nil)
+         {:ok, over} <- over(conn, id),
+         do: open(conn, over)
   end
 
-  def room(conn, %{"code" => code}) do
+  defp over(conn, id) do
+    with :ok <- Turns.enter(conn) do
+      loaded = Games.load(id)
+      over = with {:ok, state} <- loaded, do: {:ok, state.game.released != nil}
+      Turns.leave()
+      over
+    end
+  end
+
+  defp gathering(conn, code) do
     with :ok <- Signal.subscribe({:room, code}),
          {:ok, room} <- Rooms.get(code),
          do: open(conn, room.game_id != nil)

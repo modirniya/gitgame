@@ -6,6 +6,7 @@ defmodule GitGameWeb.EmailController do
   """
   use GitGameWeb, :controller
   alias GitGame.Email
+  alias GitGameWeb.Spending
 
   action_fallback GitGameWeb.FallbackController
 
@@ -15,7 +16,8 @@ defmodule GitGameWeb.EmailController do
   def show(conn, _params), do: json(conn, view(Email.get(conn.assigns.player)))
 
   def update(conn, params) do
-    with {:ok, a} <-
+    with :ok <- Spending.spend(conn, :address),
+         {:ok, a} <-
            Email.set(conn.assigns.player, params["address"], Map.get(params, "digest", false)),
          do: json(conn, view(a))
   end

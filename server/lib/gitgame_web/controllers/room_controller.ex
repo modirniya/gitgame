@@ -5,6 +5,7 @@ defmodule GitGameWeb.RoomController do
   """
   use GitGameWeb, :controller
   alias GitGame.Rooms
+  alias GitGameWeb.Spending
 
   action_fallback GitGameWeb.FallbackController
 
@@ -12,25 +13,38 @@ defmodule GitGameWeb.RoomController do
   # rooms and games share a count: either is a thing one player makes
   plug GitGameWeb.Plugs.RateLimit, [bucket: :games, by: :player] when action == :create
 
+  # starting the game reads it, as the game's own requests do
+  def action(%{private: %{phoenix_action: :start}} = conn, _opts),
+    do: GitGameWeb.Turns.action(conn, __MODULE__)
+
+  def action(conn, _opts), do: apply(__MODULE__, action_name(conn), [conn, conn.params])
+
   def create(conn, _params) do
-    with {:ok, room} <- Rooms.open(conn.assigns.player),
+    with :ok <- Spending.spend(conn, :room),
+         {:ok, room} <- Rooms.open(conn.assigns.player),
          do: conn |> put_status(:created) |> show_room(room)
   end
 
   def show(conn, %{"code" => code}), do: reply(conn, code)
 
   def join(conn, %{"code" => code}) do
-    with {:ok, _} <- Rooms.join(code, conn.assigns.player), do: reply(conn, code)
+    with :ok <- Spending.spend(conn, :room_change),
+         {:ok, _} <- Rooms.join(code, conn.assigns.player),
+         do: reply(conn, code)
   end
 
   def update(conn, %{"code" => code} = params) do
-    with {:ok, _} <-
+    with :ok <- Spending.spend(conn, :room_change),
+         {:ok, _} <-
            Rooms.update(code, conn.assigns.player, Map.take(params, ["bots", "day_length"])),
          do: reply(conn, code)
   end
 
   def start(conn, %{"code" => code}) do
-    with {:ok, _game} <- Rooms.start(code, conn.assigns.player), do: reply(conn, code)
+    # a room's seats, people's and bots', are never more than a game's
+    with :ok <- Spending.spend(conn, {:game, 5, 0}),
+         {:ok, _game} <- Rooms.start(code, conn.assigns.player),
+         do: reply(conn, code)
   end
 
   defp reply(conn, code) do
