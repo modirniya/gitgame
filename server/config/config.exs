@@ -12,8 +12,15 @@ import Config
 config :gitgame, Oban,
   repo: GitGame.Repo,
   queues: [days: 10, notifications: 5],
-  # the daily digest (ADR-0006), at eight in the morning UTC
-  plugins: [{Oban.Plugins.Cron, crontab: [{"0 8 * * *", GitGame.Notifications.Digest}]}]
+  plugins: [
+    # the daily digest (ADR-0006), at eight in the morning UTC
+    {Oban.Plugins.Cron, crontab: [{"0 8 * * *", GitGame.Notifications.Digest}]},
+    # A job the server was running when it died stays "executing" in the database: put it back in its queue, or that
+    # game's day never closes at its deadline. No job here runs for long, and a day closed twice closes once.
+    {Oban.Plugins.Lifeline, rescue_after: :timer.minutes(5)},
+    # every day of every game leaves a finished job behind: a week of them is enough to look into a problem
+    {Oban.Plugins.Pruner, max_age: 7 * 24 * 3600}
+  ]
 
 # The ways a notification reaches a player (GitGame.Notifications.Channel, ADR-0006).
 config :gitgame,
