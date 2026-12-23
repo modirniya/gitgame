@@ -28,14 +28,39 @@ async function call(fetcher, path, init) {
   return body;
 }
 
+// The browser reconnects a stream that drops, but gives up for good on an answer that isn't a stream, such as the 502
+// or 503 a proxy sends while the server restarts. So a stream the browser has closed is opened again here: after two
+// seconds, then twice as long each time, up to a minute, until it says something.
+const RETRY = 2_000;
+const LONGEST = 60_000;
+const CLOSED = 2; // EventSource.CLOSED, which a test's stand-in doesn't have
+
 function watch(url, signal, Source = globalThis.EventSource) {
   if (!Source) return () => {};
-  const source = new Source(url);
-  source.addEventListener("refetch", (e) => {
-    signal();
-    if (JSON.parse(e.data).over) source.close();
-  });
-  return () => source.close();
+  let source;
+  let timer;
+  let wait = RETRY;
+
+  function open() {
+    source = new Source(url);
+    source.addEventListener("refetch", (e) => {
+      wait = RETRY;
+      signal();
+      if (JSON.parse(e.data).over) source.close();
+    });
+    source.addEventListener("error", () => {
+      if (source.readyState !== CLOSED) return;
+      clearTimeout(timer);
+      timer = setTimeout(open, wait);
+      wait = Math.min(wait * 2, LONGEST);
+    });
+  }
+
+  open();
+  return () => {
+    clearTimeout(timer);
+    source.close();
+  };
 }
 
 export function remote(fetcher = globalThis.fetch.bind(globalThis)) {
