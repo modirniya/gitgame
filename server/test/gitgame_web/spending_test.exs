@@ -10,7 +10,10 @@ defmodule GitGameWeb.SpendingTest do
   @kb 1024
   # a day of a game for two people
   @two 6 * @kb
-  @plenty %{player: 1.0e12, address: 1.0e12, network: 1.0e12, long_games: 1.0e12}
+  @plenty Map.new(
+            ~w(player address network long_player long_address long_network)a,
+            &{&1, 1.0e12}
+          )
 
   @pays [
     {:post, "/api/players"},
@@ -332,15 +335,41 @@ defmodule GitGameWeb.SpendingTest do
     assert charged(ip) - before == Budget.cost({:game, 1, 2})
   end
 
-  test "games with days a day long have a budget of their own, a network's", %{ip: ip} do
-    conn = signed_in(ip)
-    limit(%{long_games: Budget.cost({:game, 1, 1})})
+  test "games with 24-hour days have budgets of their own: a player's, an address's, a network's" do
     long = %{"bots" => ["bot"], "day_length" => "correspondence"}
-    make = fn body -> conn |> again(ip) |> post(~p"/api/games", body) end
+    make = fn conn, ip, body -> conn |> again(ip) |> post(~p"/api/games", body) end
+    n = System.unique_integer([:positive])
+    at = fn c, d -> {8193, div(n, 65_536), rem(n, 65_536) + c, d, 0, 0, 0, 1} end
 
-    assert long |> make.() |> json_response(201)
-    assert long |> make.() |> json_response(429)
-    assert %{long | "day_length" => "live"} |> make.() |> json_response(201)
+    # who can still start one after `ip`'s player has used up `kind`: another there, a neighbour, someone elsewhere
+    for {{kind, still}, i} <-
+          Enum.with_index(
+            long_player: [201, 201, 201],
+            long_address: [429, 201, 201],
+            long_network: [429, 429, 201]
+          ) do
+      Application.put_env(:gitgame, :budgets, @plenty)
+      [ip, near, far] = [at.(i * 2, 1), at.(i * 2, 2), at.(i * 2 + 1, 1)]
+      [me | others] = for ip <- [ip, ip, near, far], do: {signed_in(ip), ip}
+      {conn, _} = me
+      limit(%{kind => Budget.cost({:game, 1, 1})})
+
+      assert conn |> make.(ip, long) |> json_response(201)
+      assert %{"error" => error} = conn |> make.(ip, long) |> json_response(429)
+      assert error =~ "shorter games can still start"
+      assert conn |> make.(ip, %{long | "day_length" => "live"}) |> json_response(201)
+      assert {kind, for({c, ip} <- others, do: make.(c, ip, long).status)} == {kind, still}
+    end
+  end
+
+  test "a charge is given back when the database refused, and stays when nobody knows", %{ip: ip} do
+    whose = [{:address, Spending.address(%{remote_ip: ip})}]
+    fail = fn error -> fn -> Budget.paid(whose, :room, fn -> raise error end) end end
+
+    assert_raise Postgrex.Error, fail.(%Postgrex.Error{message: "no"})
+    assert charged(ip) == 0
+    assert_raise DBConnection.ConnectionError, fail.(%DBConnection.ConnectionError{message: "?"})
+    assert charged(ip) == Budget.cost(:room)
   end
 
   test "a budget's refusal says when to try again", %{ip: ip} do

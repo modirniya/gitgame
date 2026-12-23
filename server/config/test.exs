@@ -60,7 +60,14 @@ config :gitgame,
   }
 
 config :gitgame,
-  budgets: %{player: 1.0e12, address: 1.0e12, network: 1.0e12, long_games: 1.0e12},
+  budgets: %{
+    player: 1.0e12,
+    address: 1.0e12,
+    network: 1.0e12,
+    long_player: 1.0e12,
+    long_address: 1.0e12,
+    long_network: 1.0e12
+  },
   streams: %{address: 1_000_000, network: 1_000_000, all: 1_000_000}
 
 # measured only when a test asks, since a test's own database connection is the only one it may use

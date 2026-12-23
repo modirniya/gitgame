@@ -38,9 +38,17 @@ config :gitgame, rate_limits: %{players: 240, network_players: 480, games: 120, 
 
 # What may be added to the database in a day, in bytes, by one player, one address and one network (GitGame.Budget). A
 # game against the bot costs 74 KB of it at most, so an address has room for a class of 60 for two hours and more.
-# `long_games` is a network's too: its games with days a day long, 60 for five people or 130 against the bot.
+# The `long` ones are for games with 24-hour days: a player has room for 12 for five people, an address for 30 and a
+# network for 60, or twice as many against the bot.
 config :gitgame,
-  budgets: %{player: 10_000_000, address: 40_000_000, network: 80_000_000, long_games: 10_000_000}
+  budgets: %{
+    player: 10_000_000,
+    address: 40_000_000,
+    network: 80_000_000,
+    long_player: 2_000_000,
+    long_address: 5_000_000,
+    long_network: 10_000_000
+  }
 
 # The most the database may hold, whoever is asking (GitGame.Budget); GITGAME_STORAGE_MB in production.
 config :gitgame, storage_mb: 400

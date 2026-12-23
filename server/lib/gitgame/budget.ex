@@ -56,8 +56,8 @@ defmodule GitGame.Budget do
       try do
         run.()
       rescue
-        # the database refused it, or was away; after any other failure something may have been kept
-        e in [Postgrex.Error, Ecto.ConstraintError, DBConnection.ConnectionError] ->
+        # the database refused it; after any other failure, a lost connection too, something may have been kept
+        e in [Postgrex.Error, Ecto.ConstraintError] ->
           give_back(whose, what)
           reraise e, __STACKTRACE__
       else
@@ -79,24 +79,30 @@ defmodule GitGame.Budget do
   @doc "How many seconds until the budgets start again."
   def renewed_in, do: Counts.left(@day)
 
-  @doc "Pays for `what` from the budget of each of `whose` (`{:network, n}`, `{:address, a}`, `{:player, id}`)."
+  @doc """
+  Pays for `what` from the budget of each of `whose`: `{:network, n}`, `{:address, a}`, `{:player, id}`, and the same
+  three as `:long_network`, `:long_address` and `:long_player` for a game with 24-hour days.
+  """
   def spend(whose, what) do
     bytes = cost(what)
 
-    cond do
-      add_everyone(bytes) > ceiling() ->
+    if add_everyone(bytes) > ceiling() do
+      add_everyone(-bytes)
+      tell()
+      {:error, :full, "fatal: the server has no room for anything new; games under way go on"}
+    else
+      with {:out, kind} <- pay(whose, bytes) do
         add_everyone(-bytes)
-        tell()
-        {:error, :full, "fatal: the server has no room for anything new; games under way go on"}
-
-      not affordable?(whose, bytes) ->
-        add_everyone(-bytes)
-        {:error, :too_much, "fatal: too much from here today; games under way go on"}
-
-      true ->
-        :ok
+        {:error, :too_much, refusal(kind)}
+      end
     end
   end
+
+  defp refusal(kind) when kind in [:long_network, :long_address, :long_player],
+    do:
+      "fatal: too many games with 24-hour days from here today; shorter games can still start, and games under way go on"
+
+  defp refusal(_), do: "fatal: too much from here today; games under way go on"
 
   # once an hour is enough for whoever reads the log
   defp tell do
@@ -106,17 +112,13 @@ defmodule GitGame.Budget do
 
   # added first and taken back if that was too much, so requests at the same moment can't all fit in what is left; and
   # whoever comes after one who can't pay isn't counted at all
-  defp affordable?([], _bytes), do: true
+  defp pay([], _bytes), do: :ok
 
-  defp affordable?([{kind, _} = who | others], bytes) do
+  defp pay([{kind, _} = who | others], bytes) do
     limit = Application.fetch_env!(:gitgame, :budgets)[kind]
-
-    if Counts.add(who, bytes, @day) <= limit and affordable?(others, bytes) do
-      true
-    else
-      Counts.add(who, -bytes, @day)
-      false
-    end
+    paid = if Counts.add(who, bytes, @day) <= limit, do: pay(others, bytes), else: {:out, kind}
+    if paid != :ok, do: Counts.add(who, -bytes, @day)
+    paid
   end
 
   defp ceiling, do: Application.fetch_env!(:gitgame, :storage_mb) * @kb * @kb

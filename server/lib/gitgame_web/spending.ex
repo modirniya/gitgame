@@ -14,12 +14,17 @@ defmodule GitGameWeb.Spending do
 
   defp whose(conn, what) do
     player = if p = conn.assigns[:player], do: [{:player, p.id}], else: []
-    long_games(conn, what) ++ [{:network, network(conn)}, {:address, address(conn)} | player]
+    whose = [{:network, network(conn)}, {:address, address(conn)} | player]
+    whose ++ long(what, whose)
   end
 
-  # a game with days a day long is promised its room under the ceiling for a week, so those have a budget of their own
-  defp long_games(conn, {:game, _, _, "correspondence"}), do: [{:long_games, network(conn)}]
-  defp long_games(_conn, _what), do: []
+  # a game with 24-hour days is promised its room under the ceiling for a week, so those have budgets of their own
+  defp long({:game, _, _, "correspondence"}, whose) do
+    kinds = %{network: :long_network, address: :long_address, player: :long_player}
+    for {kind, who} <- whose, do: {kinds[kind], who}
+  end
+
+  defp long(_what, _whose), do: []
 
   def address(%{remote_ip: ip}) do
     case plain(ip) do

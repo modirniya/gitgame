@@ -14,7 +14,7 @@ Limits that count what is stored, not only how often someone asks.
 ### Changed
 - What a player, an address and a network may add to the database in a day is limited, and so is the size of the database as a whole. A game pays for all its days when it starts, so one under way is always played to its end. A class of 60 behind one address has room for hours of play.
 - What isn't stored, because it was refused or had been done already, doesn't count towards those limits; a refusal says when to try again.
-- A network may start about 60 five-player games with 24-hour days in a day, or 130 against the bot.
+- A player may start 12 five-player games with 24-hour days in a day, an address 30 and a network 60, or twice as many against the bot. Shorter games don't count towards this.
 - One address may make 240 players an hour, up from 60.
 - The log keeps of a pack only what the rules read. Games already played replay as they did.
 - A game is read without the packs that were sent again and replaced, a few games at a time, and the number of open live streams is limited.
