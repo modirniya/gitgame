@@ -7,6 +7,22 @@ Every user-visible change lands under *Unreleased* in the same pull request that
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-24
+
+Limits that count what is stored, not only how often someone asks.
+
+### Changed
+- What a player, an address and a network may add to the database in a day is limited, and so is the size of the database as a whole. A game pays for all its days when it starts, so one under way is always played to its end. A class of 60 behind one address has room for hours of play.
+- One address may make 240 players an hour, up from 60.
+- The log keeps of a pack only what the rules read. Games already played replay as they did.
+- A game is read without the packs that were sent again and replaced, a few games at a time, and the number of open live streams is limited.
+- A note after a game is at most 4,000 bytes as well as 1,000 characters, and a player's notifications go to their ten newest browsers.
+- A seat's name in a hotseat game is at most 60 bytes, and a seed at most the largest the server deals itself: larger ones used to fail with a server error.
+- A replay read by people who aren't signed in is counted once a day for each game.
+- Finished background jobs are cleaned up after a week, and jobs cut off by a restart are picked up again.
+- Server dependencies are up to date.
+- The privacy policy says what is counted by IP address, in memory, and for how long.
+
 ## [0.7.1] - 2026-12-20
 
 An About page, and clearer search data.
@@ -318,7 +334,8 @@ The first version on the hosted service: the beta ADR-0002 makes the playtest, l
 - Writes from the game's own page were refused wherever the address people use differs from the server's configured one (behind a proxy, or on another port): the origin check now compares the page's host with the host the request was sent to.
 - A force-push answered by a reflog printed the restored commit as its new tip (`+ b0ba026...b0ba026`). The forced-update line now shows what the force-push itself made the tip, as Git does; the reflog is its own event.
 
-[Unreleased]: https://github.com/modirniya/gitgame/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/modirniya/gitgame/compare/v0.7.2...HEAD
+[0.7.2]: https://github.com/modirniya/gitgame/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/modirniya/gitgame/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/modirniya/gitgame/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/modirniya/gitgame/compare/v0.5.4...v0.6.0
