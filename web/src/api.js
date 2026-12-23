@@ -9,6 +9,8 @@ export class RemoteError extends Error {
     this.status = status;
     // 409 after a pack: the day moved on while it was being written (`! [rejected] ... (fetch first)`)
     this.stale = status === 409;
+    // no answer, too many requests, or a server or proxy in trouble: asking again later may do
+    this.passing = status === 0 || status === 429 || status >= 500;
   }
 }
 
@@ -28,37 +30,66 @@ async function call(fetcher, path, init) {
   return body;
 }
 
-// The browser reconnects a stream that drops, but gives up for good on an answer that isn't a stream, such as the 502
-// or 503 a proxy sends while the server restarts. So a stream the browser has closed is opened again here: after two
-// seconds, then twice as long each time, up to a minute, until it says something.
-const RETRY = 2_000;
+// A stream that ends is opened again here, whatever ended it. The browser would do it only for a dropped connection, not
+// for an answer that isn't a stream, such as a proxy's 502 while the server restarts; and it would do it after the same
+// few seconds in every tab, so a restart would bring everyone back at once. Here each waits a time of its own: between a
+// second and eight, then up to twice as long each time, a minute at most, until the remote says something.
+const SOONEST = 1_000;
+const FIRST = 8_000;
 const LONGEST = 60_000;
-const CLOSED = 2; // EventSource.CLOSED, which a test's stand-in doesn't have
 
+function patience() {
+  let longest = FIRST;
+  return {
+    next() {
+      const wait = SOONEST + Math.random() * (longest - SOONEST);
+      longest = Math.min(longest * 2, LONGEST);
+      return wait;
+    },
+    reset: () => (longest = FIRST),
+  };
+}
+
+// `signal` fetches, and answers false (or a promise of it) if that failed in a way that may pass: it is then run again
+// after a wait, even if the stream has nothing more to say.
 function watch(url, signal, Source = globalThis.EventSource) {
   if (!Source) return () => {};
   let source;
-  let timer;
-  let wait = RETRY;
+  let reopening;
+  let asking;
+  let stopped = false;
+  const toOpen = patience();
+  const toAsk = patience();
+
+  async function ask() {
+    clearTimeout(asking);
+    const failed = (await signal()) === false;
+    if (stopped) return;
+    if (!failed) return toAsk.reset();
+    clearTimeout(asking);
+    asking = setTimeout(ask, toAsk.next());
+  }
 
   function open() {
-    source = new Source(url);
-    source.addEventListener("refetch", (e) => {
-      wait = RETRY;
-      signal();
-      if (JSON.parse(e.data).over) source.close();
+    const opened = new Source(url);
+    source = opened;
+    opened.addEventListener("refetch", (e) => {
+      toOpen.reset();
+      if (JSON.parse(e.data).over) opened.close();
+      ask();
     });
-    source.addEventListener("error", () => {
-      if (source.readyState !== CLOSED) return;
-      clearTimeout(timer);
-      timer = setTimeout(open, wait);
-      wait = Math.min(wait * 2, LONGEST);
+    opened.addEventListener("error", () => {
+      opened.close();
+      clearTimeout(reopening);
+      if (!stopped) reopening = setTimeout(open, toOpen.next());
     });
   }
 
   open();
   return () => {
-    clearTimeout(timer);
+    stopped = true;
+    clearTimeout(reopening);
+    clearTimeout(asking);
     source.close();
   };
 }
@@ -135,8 +166,9 @@ export function remote(fetcher = globalThis.fetch.bind(globalThis)) {
 
     /**
      * Watch a game: `signal()` runs whenever the remote says to refetch, which it does on connecting and after every
-     * write; the stream closes itself after the release. The browser's EventSource reconnects on its own, and a
-     * reconnect is just one more refetch. Returns a function that stops watching.
+     * write; the stream closes itself after the release. A stream that drops is opened again, and that is just one
+     * more refetch. If `signal` answers false, what it fetched failed, and it runs again later. Returns a function
+     * that stops watching.
      */
     live: (id, signal, Source) => watch(`/api/games/${encodeURIComponent(id)}/live`, signal, Source),
 

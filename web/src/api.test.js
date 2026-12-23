@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi, onTestFinished } from "vitest";
 import { remote, RemoteError } from "./api.js";
 
 function fake(status, body) {
@@ -104,53 +104,112 @@ describe("the remote", () => {
     expect(source.closed).toBe(true);
   });
 
-  it("opens a stream again when the browser has given up on it, waiting longer each time", () => {
+  // a stand-in EventSource whose every instance is kept, and a clock that only moves when told
+  function streams() {
     vi.useFakeTimers();
+    onTestFinished(() => vi.useRealTimers());
     const sources = [];
     class Source {
       constructor() {
-        this.readyState = 0;
         this.listeners = {};
+        this.closed = false;
         sources.push(this);
       }
       addEventListener(type, f) {
         this.listeners[type] = f;
       }
       close() {
-        this.readyState = 2;
+        this.closed = true;
+      }
+      refetch(over = false) {
+        this.listeners.refetch({ data: JSON.stringify({ over }) });
+      }
+      drop() {
+        this.listeners.error();
       }
     }
+    return { sources, Source };
+  }
+
+  it("opens a stream again whatever ended it, waiting longer each time", () => {
+    const { sources, Source } = streams();
+    vi.spyOn(Math, "random").mockReturnValue(0.999999);
+    onTestFinished(() => vi.restoreAllMocks());
     let signals = 0;
     const stop = remote(async () => ({})).live("g1", () => signals++, Source);
 
-    // a dropped connection: the browser is already trying again by itself
-    sources[0].listeners.error();
-    vi.advanceTimersByTime(60_000);
-    expect(sources).toHaveLength(1);
-
-    // an answer that isn't a stream, a 502 while the server restarts: the browser closes the stream for good
-    const refused = (source) => ((source.readyState = 2), source.listeners.error());
-    refused(sources[0]);
-    vi.advanceTimersByTime(2_000);
-    expect(sources).toHaveLength(2);
-    refused(sources[1]);
-    vi.advanceTimersByTime(2_000);
-    expect(sources).toHaveLength(2);
-    vi.advanceTimersByTime(2_000);
-    expect(sources).toHaveLength(3);
+    // up to 8 seconds, then 16, 32, and never more than a minute
+    for (const [k, seconds] of [8, 16, 32, 60, 60].entries()) {
+      sources[k].drop();
+      // the browser must not try by itself as well
+      expect(sources[k].closed).toBe(true);
+      vi.advanceTimersByTime(seconds * 1000 - 100);
+      expect(sources).toHaveLength(k + 1);
+      vi.advanceTimersByTime(100);
+      expect(sources).toHaveLength(k + 2);
+    }
 
     // back: the first event is a refetch like any other, and the next failure waits the short time again
-    sources[2].listeners.refetch({ data: '{"over":false}' });
+    sources[5].refetch();
     expect(signals).toBe(1);
-    refused(sources[2]);
-    vi.advanceTimersByTime(2_000);
-    expect(sources).toHaveLength(4);
+    sources[5].drop();
+    vi.advanceTimersByTime(8_000);
+    expect(sources).toHaveLength(7);
 
     // leaving the screen while waiting opens nothing more
-    refused(sources[3]);
+    sources[6].drop();
     stop();
     vi.advanceTimersByTime(120_000);
-    expect(sources).toHaveLength(4);
-    vi.useRealTimers();
+    expect(sources).toHaveLength(7);
+  });
+
+  it("spreads the tabs that a restart dropped at the same instant", () => {
+    const { sources, Source } = streams();
+    const stops = Array.from({ length: 1000 }, () => remote(async () => ({})).live("g1", () => {}, Source));
+    for (const source of [...sources]) source.drop();
+
+    vi.advanceTimersByTime(999);
+    expect(sources).toHaveLength(1000);
+    let most = 0;
+    for (let s = 0, before = 1000; s < 7; s++, before = sources.length) {
+      vi.advanceTimersByTime(1000);
+      most = Math.max(most, sources.length - before);
+    }
+    vi.advanceTimersByTime(1);
+    expect(sources).toHaveLength(2000);
+    // a seventh of them each second, give or take
+    expect(most).toBeLessThan(220);
+    for (const stop of stops) stop();
+  });
+
+  it("asks again when what a signal fetched failed, also after the stream has ended", async () => {
+    const { sources, Source } = streams();
+    const answers = [false, false, true];
+    let asked = 0;
+    const stop = remote(async () => ({})).live("g1", async () => answers[asked++], Source);
+
+    sources[0].refetch(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(asked).toBe(1);
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(asked).toBe(2);
+    await vi.advanceTimersByTimeAsync(16_000);
+    expect(asked).toBe(3);
+    // answered: nothing more to ask
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(asked).toBe(3);
+    stop();
+  });
+
+  it("asks nothing more once the screen is left, even if the answer was on its way", async () => {
+    const { sources, Source } = streams();
+    let answer;
+    let asked = 0;
+    const stop = remote(async () => ({})).live("g1", () => (asked++, new Promise((r) => (answer = r))), Source);
+    sources[0].refetch();
+    stop();
+    answer(false);
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(asked).toBe(1);
   });
 });

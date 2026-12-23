@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { RemoteError } from "./api.js";
 import { roomLink, roomScreen } from "./room.js";
 
 const room = (over = {}) => ({
@@ -79,5 +80,30 @@ describe("a room", () => {
     roomScreen({ remote: fakeRemote(room({ game_id: "g1" })), go: (p) => went.push(p), code: "k7m2x9qa" });
     await settle();
     expect(went).toEqual(["/g/g1"]);
+  });
+
+  it("asks again for a room the remote couldn't show, and stops for one that doesn't exist", async () => {
+    let signal;
+    let status = 503;
+    const stop = vi.fn();
+    const remote = {
+      fetchRoom: () => (status ? Promise.reject(new RemoteError(status, "fatal: no room")) : Promise.resolve(room())),
+      liveRoom: (_code, f) => ((signal = f), stop),
+    };
+    const screen = roomScreen({ remote, go: () => {}, code: "k7m2x9qa" });
+    await settle();
+    expect(await signal()).toBe(false);
+    expect(stop).not.toHaveBeenCalled();
+
+    // it comes back by itself
+    status = 0;
+    expect(await signal()).not.toBe(false);
+    expect(screen.node.querySelector(".share code").textContent).toBe(roomLink("k7m2x9qa"));
+
+    status = 404;
+    expect(await signal()).not.toBe(false);
+    expect(stop).toHaveBeenCalled();
+    expect(screen.node.querySelector("[role=alert]").textContent).toBe("fatal: no room");
+    screen.leave();
   });
 });

@@ -41,10 +41,13 @@ export function roomScreen({ remote, go, code }) {
   }
 
   function refetch() {
-    remote.fetchRoom(code).then(show, (e) => {
+    return remote.fetchRoom(code).then(show, (e) => {
       error = e.message;
+      // no such room: there is nothing to wait for
+      if (e.status === 404) stop();
       alive &&
         mount(node, el("p", { class: "error", role: "alert" }, error), el("a", { href: "#/" }, "home"), legalFoot());
+      return !e.passing;
     });
   }
 
