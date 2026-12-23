@@ -58,6 +58,8 @@ export function gameScreen({ remote, go, id, seat, me = null }) {
   async function fetchView(error = "") {
     try {
       const view = await remote.fetchView(id, seat);
+      // an answer that left before a newer one did: what it shows is already past
+      if (s.view && view.version < s.view.version) return error && set({ error });
       const moved = !s.view || view.version !== s.view.version;
       // the table's view has no one to catch up: it shows what happened, not what you missed
       const next = view.you ? catchup(view, recall(id, view.you.player)) : { queue: [], memory: null };
