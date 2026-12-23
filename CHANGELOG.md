@@ -7,15 +7,6 @@ Every user-visible change lands under *Unreleased* in the same pull request that
 
 ## [Unreleased]
 
-### Fixed
-- A game or room left open in a tab follows along again after the server restarts: the live updates used to stop until the page was reloaded.
-- A day whose deadline came just as the server died closes a few minutes later, instead of staying open.
-- When two updates arrive out of order, the game keeps showing the newer day.
-
-### Changed
-- Finished background jobs are deleted after a week.
-- Security and bug-fix updates for Phoenix, Plug, Postgrex and other packages.
-
 ## [0.7.1] - 2026-12-20
 
 An About page, and clearer search data.
