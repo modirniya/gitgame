@@ -1,0 +1,240 @@
+defmodule GitGameWeb.SpendingTest do
+  @moduledoc "Everything a request may add to the database is paid for (`GitGame.Budget`), and refused where it can't be."
+  # it lowers the limits every other test relies on
+  use GitGameWeb.ConnCase, async: false
+  import Ecto.Query
+  alias GitGame.{Beta, Budget, Counts, Feedback, Games, Repo}
+  alias GitGameWeb.Spending
+
+  @kb 1024
+  @plenty %{player: 1.0e12, address: 1.0e12, network: 1.0e12}
+
+  setup do
+    for key <- [:budgets, :storage_mb, :streams] do
+      was = Application.fetch_env!(:gitgame, key)
+      on_exit(fn -> Application.put_env(:gitgame, key, was) end)
+    end
+
+    on_exit(fn -> :ets.delete_all_objects(Budget) end)
+    # an address no other test has
+    %{ip: {0x2001, 0xDB8, System.unique_integer([:positive]) |> rem(65_000), 0, 0, 0, 0, 1}}
+  end
+
+  defp limit(limits), do: Application.put_env(:gitgame, :budgets, Map.merge(@plenty, limits))
+  defp at(ip), do: %{build_conn() | remote_ip: ip}
+  defp signed_in(ip), do: ip |> at() |> post(~p"/api/players")
+  defp again(conn, ip), do: %{recycle(conn) | remote_ip: ip}
+
+  defp bot_game(conn, ip) do
+    conn |> again(ip) |> post(~p"/api/games", %{"bots" => ["bot"]}) |> json_response(201)
+  end
+
+  defp send_pack(conn, ip, game) do
+    again(conn, ip)
+    |> post(~p"/api/games/#{game["id"]}/packs", %{"version" => game["version"], "ops" => []})
+  end
+
+  test "a player, an address and a network each have a day's budget, and a refusal costs nothing" do
+    limit(%{player: 5 * @kb, address: 8 * @kb, network: 11 * @kb})
+    n = System.unique_integer([:positive])
+    whose = fn p, a -> [{:player, {n, p}}, {:address, {n, a}}, {:network, n}] end
+
+    for _ <- 1..2, do: assert(:ok = Budget.spend(whose.(1, 1), :room))
+    assert {:error, :too_much, _} = Budget.spend(whose.(1, 1), :room)
+    # what was refused was taken back: what is left still fits
+    assert :ok = Budget.spend(whose.(1, 1), :room_change)
+
+    # the same address as someone else has 3 KB left, and the same network from another address 6
+    assert :ok = Budget.spend(whose.(2, 1), :room)
+    assert {:error, :too_much, _} = Budget.spend(whose.(3, 1), :room)
+    assert :ok = Budget.spend(whose.(4, 2), :room)
+    assert :ok = Budget.spend(whose.(5, 3), :room)
+    assert {:error, :too_much, _} = Budget.spend(whose.(6, 4), :room)
+  end
+
+  test "requests at the same moment can't together spend more than there is" do
+    limit(%{address: 40 * @kb})
+    who = [{:address, System.unique_integer()}]
+
+    paid =
+      1..200
+      |> Task.async_stream(fn _ -> Budget.spend(who, :room) end, max_concurrency: 50)
+      |> Enum.count(&(&1 == {:ok, :ok}))
+
+    assert paid <= 20
+  end
+
+  test "an IPv6 address is its /64 and its network the /48; IPv4 written as IPv6 is IPv4" do
+    of = fn ip -> {Spending.address(%{remote_ip: ip}), Spending.network(%{remote_ip: ip})} end
+    {address, network} = of.({0x2001, 0xDB8, 1, 2, 3, 4, 5, 6})
+    assert {^address, ^network} = of.({0x2001, 0xDB8, 1, 2, 9, 9, 9, 9})
+    assert {other, ^network} = of.({0x2001, 0xDB8, 1, 3, 3, 4, 5, 6})
+    assert other != address
+    assert {_, elsewhere} = of.({0x2001, 0xDB8, 2, 2, 3, 4, 5, 6})
+    assert elsewhere != network
+    assert of.({0, 0, 0, 0, 0, 0xFFFF, 0x0A01, 0x0203}) == of.({10, 1, 2, 3})
+    assert of.({10, 1, 2, 3}) == {{10, 1, 2, 3}, {10, 1, 2}}
+  end
+
+  test "with nothing left, nothing new starts, and the game under way is played to its end", %{
+    ip: ip
+  } do
+    conn = signed_in(ip)
+    %{"id" => id} = game = bot_game(conn, ip)
+    limit(%{address: 1})
+
+    for {path, body} <- [
+          {~p"/api/games", %{"bots" => ["bot"]}},
+          {~p"/api/rooms", %{}},
+          {~p"/api/push/subscriptions", %{"endpoint" => "https://fcm.googleapis.com/x"}}
+        ] do
+      assert %{"error" => "fatal: too much from here today" <> _} =
+               conn |> again(ip) |> post(path, body) |> json_response(429)
+    end
+
+    assert ip |> signed_in() |> json_response(429)
+
+    game =
+      Enum.reduce_while(1..12, game, fn _, game ->
+        assert conn |> send_pack(ip, game) |> json_response(202)
+        game = conn |> again(ip) |> get(~p"/api/games/#{id}") |> json_response(200)
+        if game["released"], do: {:halt, game}, else: {:cont, game}
+      end)
+
+    assert game["released"]
+    # a replay is still shown, only not counted
+    assert conn |> again(ip) |> get(~p"/api/games/#{id}/days/1") |> json_response(200)
+    refute Repo.exists?(from m in Beta.Mark, where: m.game_id == ^id)
+
+    assert conn
+           |> again(ip)
+           |> put(~p"/api/games/#{id}/feedback", %{"body" => "fun"})
+           |> json_response(429)
+
+    assert Feedback.list() == []
+  end
+
+  test "a day's first pack is always taken; sending it again is paid for", %{ip: ip} do
+    conn = signed_in(ip)
+
+    game =
+      conn |> again(ip) |> post(~p"/api/games", %{"hotseat" => ["raj"]}) |> json_response(201)
+
+    pack = %{"version" => 1, "ops" => [], "seat" => "raj"}
+    send = fn -> conn |> again(ip) |> post(~p"/api/games/#{game["id"]}/packs", pack) end
+
+    limit(%{address: 1})
+    assert send.() |> json_response(202)
+    assert send.() |> json_response(429)
+    limit(%{})
+    assert send.() |> json_response(202)
+  end
+
+  test "at the ceiling nothing new is taken from anyone, and open games go on", %{ip: ip} do
+    conn = signed_in(ip)
+    game = bot_game(conn, ip)
+    Application.put_env(:gitgame, :storage_mb, 1)
+    Budget.measure()
+
+    assert %{"error" => "fatal: the server has no room" <> _} =
+             signed_in({10, 9, 8, 7}) |> json_response(503)
+
+    assert conn |> again(ip) |> post(~p"/api/games", %{"bots" => ["b"]}) |> json_response(503)
+    assert conn |> send_pack(ip, game) |> json_response(202)
+  end
+
+  test "the ceiling counts what open games may still add, and not what finished ones can't" do
+    before = Budget.measure()
+    {:ok, %{id: id}} = Games.create(["ana", "raj"], seed: 1)
+    # the database grows a page at a time, so it may have grown too
+    assert Budget.measure() - before >= Budget.cost({:game, 2, 0})
+
+    Repo.update_all(from(j in Oban.Job, where: j.args["game_id"] == ^id),
+      set: [state: "completed"]
+    )
+
+    assert Budget.measure() - before < Budget.cost({:game, 2, 0})
+  end
+
+  test "of many signed-out people opening a replay at once, one is marked" do
+    {:ok, %{id: id}} = Games.create(["hal", "eve"], bots: ["hal", "eve"], seed: 7)
+
+    1..60
+    |> Task.async_stream(fn _ -> Beta.replay(nil, id) end, max_concurrency: 60)
+    |> Stream.run()
+
+    assert Repo.aggregate(from(m in Beta.Mark, where: m.game_id == ^id), :count) == 1
+  end
+
+  test "an address may hold so many streams open, and gets them back when tabs close", %{ip: ip} do
+    Application.put_env(:gitgame, :streams, %{address: 2, network: 3, all: 1_000_000})
+    {:ok, %{id: id}} = Games.create(["ana", "raj"], seed: 42)
+    {a, b, c, _, e, f, g, h} = ip
+    neighbour = {a, b, c, 1, e, f, g, h}
+
+    open = fn ip ->
+      task = Task.async(fn -> ip |> at() |> get(~p"/api/games/#{id}/live") end)
+      if Task.yield(task, 300), do: :refused, else: task
+    end
+
+    [one, two] = [open.(ip), open.(ip)]
+    assert is_struct(one) and is_struct(two)
+    assert ip |> at() |> get(~p"/api/games/#{id}/live") |> json_response(429)
+    three = open.(neighbour)
+    assert is_struct(three)
+    assert neighbour |> at() |> get(~p"/api/games/#{id}/live") |> json_response(429)
+
+    Task.shutdown(one)
+    assert is_struct(four = open.(ip))
+    for t <- [two, three, four], do: Task.shutdown(t)
+  end
+
+  test "a network out of budget leaves no count for each address it tries" do
+    limit(%{network: 1})
+    before = :ets.info(Counts, :size)
+    n = System.unique_integer([:positive])
+    for a <- 1..50, do: Budget.spend([{:network, n}, {:address, {n, a}}], :mark)
+    assert :ets.info(Counts, :size) - before < 5
+  end
+
+  test "a full table counts whoever isn't in it together" do
+    first = {:test, make_ref()}
+    assert Counts.add(first, 1, 3600) == 1
+    n = :ets.info(Counts, :size)
+    :ets.insert(Counts, for(i <- n..200_000, do: {{{:filler, i}, 0}, 0, 0}))
+
+    assert Counts.add({:test, :a}, 1, 3600) == 1
+    assert Counts.add({:test, :b}, 1, 3600) == 2
+    assert Counts.add(first, 1, 3600) == 2
+    assert :ets.info(Counts, :size) <= 200_003
+  after
+    :ets.match_delete(Counts, {{{:filler, :_}, :_}, :_, :_})
+    :ets.match_delete(Counts, {{{:test, :_}, :_}, :_, :_})
+  end
+
+  # A new way to write must be thought about here: does it add to the database, and who pays?
+  test "every address that writes is known, and pays or adds nothing" do
+    pays = [
+      {:post, "/api/players"},
+      {:post, "/api/games"},
+      {:post, "/api/games/:id/packs"},
+      {:put, "/api/games/:id/feedback"},
+      {:put, "/api/email"},
+      {:post, "/api/push/subscriptions"},
+      {:post, "/api/rooms"},
+      {:patch, "/api/rooms/:code"},
+      {:post, "/api/rooms/:code/join"},
+      {:post, "/api/rooms/:code/start"}
+    ]
+
+    only_removes = [
+      {:delete, "/api/session"},
+      {:delete, "/api/email"},
+      {:delete, "/api/push/subscriptions"},
+      {:post, "/api/email/unsubscribe"}
+    ]
+
+    writes = for r <- GitGameWeb.Router.__routes__(), r.verb != :get, do: {r.verb, r.path}
+    assert Enum.sort(writes) == Enum.sort(pays ++ only_removes)
+  end
+end
