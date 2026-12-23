@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
+import { RemoteError } from "./api.js";
 import { gameScreen } from "./game.js";
 import { view } from "./view.fixture.js";
 import game from "./game.fixture.json";
@@ -73,4 +74,53 @@ it("keeps a log of every day in the Table, newest first", async () => {
   expect(screen.node.querySelector(".table-panel .legal-foot a").textContent).toMatch(/^source of v/);
   screen.leave();
   localStorage.clear();
+});
+
+it("keeps the newer day when an older answer arrives after it", async () => {
+  // two signals close together: the first fetch is still on its way when the second has answered
+  const answers = [];
+  let signal;
+  const remote = {
+    fetchView: () => new Promise((resolve) => answers.push(resolve)),
+    live: (_id, f) => ((signal = f), () => {}),
+  };
+  const screen = gameScreen({ remote, go: () => {}, id: "g1" });
+  signal();
+  const old = view({ released: null });
+  const newer = view({ version: old.version + 5, released: { day: 12, bugs: 0, production_down: false } });
+  answers[1]({ ...newer, you: null, yours: null });
+  await settle();
+  answers[0](old);
+  await settle();
+  expect(screen.node.querySelector(".scoreboard h1").textContent).toBe("The release shipped.");
+  screen.leave();
+});
+
+it("says whether to ask again: yes when the remote is in trouble, and never for a game that doesn't exist", async () => {
+  let signal;
+  let answer = () => Promise.resolve(view());
+  const stop = vi.fn();
+  const remote = { fetchView: () => answer(), live: (_id, f) => ((signal = f), stop) };
+  const screen = gameScreen({ remote, go: () => {}, id: "g1" });
+  await settle();
+  expect(await signal()).not.toBe(false);
+
+  for (const status of [0, 429, 503]) {
+    answer = () => Promise.reject(new RemoteError(status, "fatal: later"));
+    expect(await signal()).toBe(false);
+  }
+  answer = () => Promise.reject(new RemoteError(403, "fatal: no"));
+  expect(await signal()).not.toBe(false);
+  expect(stop).not.toHaveBeenCalled();
+  screen.leave();
+});
+
+it("stops asking for a game that doesn't exist, and says so", async () => {
+  const stop = vi.fn();
+  const fetchView = () => Promise.reject(new RemoteError(404, "fatal: no game g1"));
+  const screen = gameScreen({ remote: { fetchView, live: () => stop }, go: () => {}, id: "g1" });
+  await settle();
+  expect(stop).toHaveBeenCalled();
+  expect(screen.node.querySelector("[role=alert]").textContent).toBe("fatal: no game g1");
+  screen.leave();
 });
