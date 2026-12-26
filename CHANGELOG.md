@@ -7,7 +7,7 @@ Every user-visible change lands under *Unreleased* in the same pull request that
 
 ## [Unreleased]
 
-## [0.7.2] - 2026-12-24
+## [0.7.2] - 2026-12-26
 
 Limits that count what is stored, not only how often someone asks.
 
