@@ -222,6 +222,10 @@ defmodule GitGameWeb.SpendingTest do
     assert neighbour |> at() |> get(~p"/api/games/#{id}/live") |> json_response(429)
 
     Task.shutdown(one)
+    # the registry hears of a closed tab a moment later, when it reads the exit
+    address = {:address, Spending.address(%{remote_ip: ip})}
+    count = fn -> Registry.count_match(GitGameWeb.Watching, address, :_) end
+    assert Enum.any?(1..100, fn _ -> count.() == 1 or (Process.sleep(10) && false) end)
     assert is_struct(four = open.(ip))
     for t <- [two, three, four], do: Task.shutdown(t)
   end
