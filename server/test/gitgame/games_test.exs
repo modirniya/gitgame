@@ -123,6 +123,84 @@ defmodule GitGame.GamesTest do
     assert Repo.aggregate(Event, :count) == before
   end
 
+  test "the log keeps of a pack what the rules read, and a pack folds the same with the rest" do
+    pack = %{
+      "ops" => [
+        %{"op" => "commit", "message" => "feat: ship it", "why" => "so it ships", "note" => "x"},
+        %{"op" => "pull", "rebase" => true, "strategy" => "ours", "extra" => %{"a" => 1}},
+        # a key that belongs to another op
+        %{"op" => "push", "cards" => ["k100", 7]}
+      ],
+      "discard" => [],
+      "client" => "mine"
+    }
+
+    {:ok, %{id: id}} = Games.create(["ana", "raj"], seed: 42)
+    {:ok, _} = Games.send_pack(id, "ana", 1, pack)
+    [stored] = Repo.all(from e in Event, where: e.type == "pack_sent", select: e.payload)
+
+    assert stored == %{
+             "ops" => [
+               %{"op" => "commit", "message" => "feat: ship it", "why" => "so it ships"},
+               %{"op" => "pull", "rebase" => true, "strategy" => "ours"},
+               %{"op" => "push"}
+             ],
+             "discard" => []
+           }
+
+    # a log written before this kept the whole pack: it must fold to the same game
+    {:ok, %{id: older}} = Games.create(["ana", "raj"], seed: 42)
+
+    Repo.insert!(%Event{
+      game_id: older,
+      seq: 2,
+      type: "pack_sent",
+      day: 1,
+      player: "ana",
+      payload: Map.put(pack, "blob", String.duplicate("x", 10_000))
+    })
+
+    {:ok, _} = Games.close_day(id)
+    {:ok, _} = Games.close_day(older)
+    {:ok, a} = Games.load(id)
+    {:ok, b} = Games.load(older)
+    assert a.game == b.game
+  end
+
+  test "however often a pack is sent again, reading the game reads only the last" do
+    {:ok, %{id: id}} = Games.create(["ana", "raj"], seed: 42)
+    {:ok, %{id: once}} = Games.create(["ana", "raj"], seed: 42)
+    pack = &%{"ops" => [%{"op" => "blame", "target" => &1}]}
+
+    for n <- 1..20, do: {:ok, _} = Games.send_pack(id, "ana", 1, pack.("try #{n}"))
+    {:ok, _} = Games.send_pack(id, "raj", 1, pack.("raj"))
+    {:ok, _} = Games.send_pack(once, "ana", 1, pack.("try 20"))
+    {:ok, _} = Games.send_pack(once, "raj", 1, pack.("raj"))
+
+    {:ok, a} = Games.load(id)
+    {:ok, b} = Games.load(once)
+    assert a.game == b.game
+    assert hd(a.days).log == hd(b.days).log
+    assert a.version == 23
+    # and so do the maintainer's pages, which read every game; the log itself keeps them all
+    assert length(Games.history(Repo.get!(Record, id)).events) == 4
+    assert Repo.aggregate(from(e in Event, where: e.game_id == ^id), :count) == 23
+  end
+
+  test "a pack is a few hundred bytes: one far longer is refused, and nothing is stored" do
+    {:ok, %{id: id}} = Games.create(["ana", "raj"])
+    cards = List.duplicate("k100", 20)
+    full = List.duplicate(%{"op" => "commit", "message" => String.duplicate("m", 200)}, 4)
+    assert {:ok, _} = Games.send_pack(id, "ana", 1, %{"ops" => full, "discard" => cards})
+
+    long = [%{"op" => "blame", "target" => String.duplicate("a", 5000)}]
+
+    assert {:error, :invalid, "a pack is at most" <> _} =
+             Games.send_pack(id, "ana", 1, %{"ops" => long})
+
+    assert Repo.aggregate(from(e in Event, where: e.type == "pack_sent"), :count) == 1
+  end
+
   test "a day closes once, however often it is asked" do
     {:ok, %{id: id}} = new_game()
     {:ok, %{day: 1, already_closed: false}} = Games.close_day(id, 1)

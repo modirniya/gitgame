@@ -56,7 +56,19 @@ defmodule GitGame.PushTest do
       assert {:error, :invalid, "fatal: " <> _} = Push.subscribe(p, %{"endpoint" => bad})
     end
 
+    for keys <- [%{"auth" => String.duplicate("a", 201)}, %{"p256dh" => 7}] do
+      assert {:error, :invalid, _} = Push.subscribe(p, %{"endpoint" => @fcm, "keys" => keys})
+    end
+
     assert Repo.aggregate(Subscription, :count) == 4
+  end
+
+  test "a player has ten browsers at most: the eleventh takes the place of the first" do
+    p = player()
+    for n <- 1..11, do: :ok = Push.subscribe(p, %{"endpoint" => "#{@fcm}/#{n}"})
+    left = Repo.all(from s in Subscription, where: s.player_id == ^p.id, select: s.endpoint)
+    assert length(left) == 10
+    refute "#{@fcm}/1" in left
   end
 
   test "waking a player pushes to each of their browsers; a push service saying one is gone forgets it" do

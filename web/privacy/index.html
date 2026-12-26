@@ -63,7 +63,7 @@
     <main class="page">
       <h1>Privacy policy</h1>
       <p class="lede">
-        Effective 30 October 2026. %BRAND% is a free, non-commercial card game at %DOMAIN%, run by NeuEra Apps LLC
+        Effective 26 December 2026. %BRAND% is a free, non-commercial card game at %DOMAIN%, run by NeuEra Apps LLC
         ("we"). You play without an account, a name or an email address. This page lists everything the game keeps about
         you, why, and for how long, and it describes the game as it runs today, not as it might one day.
       </p>
@@ -104,9 +104,11 @@
             counted by the maintainer, never shown to anyone else.
           </li>
           <li>
-            <strong>Your IP address, for an hour, in memory.</strong> To stop a script making a million players, the
-            server counts how many players each IP address makes in an hour. The count lives in the server's memory, is
-            never written to the database or the logs, and is gone within the hour, or sooner if the server restarts.
+            <strong>Your IP address, for a day at most, in memory.</strong> So that a script can't make a million
+            players or fill the database, the server counts how many players each IP address, and the network it belongs
+            to, makes in an hour, how much they add in a day, and how many games they are following at the moment. The
+            counts live in the server's memory, are never written to the database or the logs, and are gone within ten
+            minutes of the end of the hour or the day (UTC) they count, or sooner if the server restarts.
           </li>
           <li>
             <strong>On your device.</strong> The game remembers, in your browser's local storage, which days of a game
@@ -161,10 +163,10 @@
         <p>
           A session expires a year after you last played, and can no longer sign anyone in. A reminder subscription goes
           when your browser's push service says it is no longer there: block notifications for %DOMAIN% and the next
-          reminder is refused, and the subscription deleted. The rate-limit count goes within the hour. Everything else
-          (players, games, rooms, feedback, visits and the record of reminders sent) is kept for as long as the game
-          runs, because a game is a record that the other players at the table share and can replay, or until you ask us
-          to delete it.
+          reminder is refused, and the subscription deleted. The counts by IP address go within ten minutes of the end
+          of the hour or day they count. Everything else (players, games, rooms, feedback, visits and the record of
+          reminders sent) is kept for as long as the game runs, because a game is a record that the other players at the
+          table share and can replay, or until you ask us to delete it.
         </p>
       </section>
 

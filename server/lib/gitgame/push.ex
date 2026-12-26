@@ -21,6 +21,12 @@ defmodule GitGame.Push do
   @services ~w(fcm.googleapis.com updates.push.services.mozilla.com push.services.mozilla.com web.push.apple.com
                notify.windows.com)
 
+  # browsers' endpoints are a few hundred bytes, and their keys under a hundred
+  @longest 1024
+  @longest_key 200
+  # the browsers one player may have; subscribing another forgets the oldest
+  @most 10
+
   def enabled?, do: Application.get_env(:gitgame, :push) != nil
 
   @doc "The public key a browser subscribes with (`applicationServerKey`), or nil when push is off."
@@ -29,9 +35,10 @@ defmodule GitGame.Push do
   @doc "Keeps a browser's subscription for `player`. A browser already subscribed for someone else is theirs now."
   def subscribe(%Player{} = player, %{"endpoint" => endpoint} = params)
       when is_binary(endpoint) do
-    if allowed?(endpoint) do
-      keys = Map.get(params, "keys", %{})
+    keys = if is_map(params["keys"]), do: params["keys"], else: %{}
 
+    if byte_size(endpoint) <= @longest and allowed?(endpoint) and key?(keys["p256dh"]) and
+         key?(keys["auth"]) do
       Repo.insert!(
         %Subscription{
           player_id: player.id,
@@ -41,6 +48,17 @@ defmodule GitGame.Push do
         },
         on_conflict: {:replace, [:player_id, :p256dh, :auth, :updated_at]},
         conflict_target: :endpoint
+      )
+
+      newest =
+        from s in Subscription,
+          where: s.player_id == ^player.id,
+          order_by: [desc: s.updated_at, desc: s.id],
+          limit: @most,
+          select: s.id
+
+      Repo.delete_all(
+        from s in Subscription, where: s.player_id == ^player.id and s.id not in subquery(newest)
       )
 
       :ok
@@ -92,6 +110,8 @@ defmodule GitGame.Push do
         Logger.warning("push failed: #{inspect(reason)}")
     end
   end
+
+  defp key?(key), do: key == nil or (is_binary(key) and byte_size(key) <= @longest_key)
 
   defp allowed?(endpoint) do
     case URI.parse(endpoint) do

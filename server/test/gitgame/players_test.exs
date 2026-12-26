@@ -9,6 +9,9 @@ defmodule GitGame.PlayersTest do
 
     assert a.handle =~ ~r/^[a-z]+-[a-z]+-\d\d$/
     assert a.handle != b.handle
+    # once the short numbers are taken, a longer one
+    {:ok, c} = Players.create_anonymous(3)
+    assert c.handle =~ ~r/^[a-z]+-[a-z]+-\d{3,6}$/
     assert a.github_id == nil
   end
 

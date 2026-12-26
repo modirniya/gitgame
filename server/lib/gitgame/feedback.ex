@@ -9,14 +9,19 @@ defmodule GitGame.Feedback do
   alias GitGame.Feedback.Note
 
   @max 1000
+  # a character can be any number of bytes long, with enough accents on it; four each is room for any script
+  @max_bytes 4 * @max
 
   def max_length, do: @max
 
   @doc "The note `player` left on game `id`, or nil."
   def get(player, id), do: Repo.get_by(Note, player_id: player.id, game_id: id)
 
-  @doc "Keeps `body` as `player`'s note on game `id`, replacing one they left before: `{:ok, note}` or an error."
-  def put(player, id, body) do
+  @doc """
+  Keeps `body` as `player`'s note on game `id`, replacing one they left before: `{:ok, note}` or an error.
+  `paying` is handed the storing of it, to have it paid for (`GitGame.Budget`).
+  """
+  def put(player, id, body, paying \\ & &1.()) do
     with {:ok, held} <- Games.seats_held(id, player.id),
          :ok <-
            if(held == [],
@@ -30,11 +35,13 @@ defmodule GitGame.Feedback do
              else: {:error, :not_over, "fatal: the game isn't over yet"}
            ),
          {:ok, body} <- clean(body) do
-      Repo.insert(%Note{player_id: player.id, game_id: id, body: body},
-        on_conflict: {:replace, [:body, :updated_at]},
-        conflict_target: [:player_id, :game_id],
-        returning: true
-      )
+      paying.(fn ->
+        Repo.insert(%Note{player_id: player.id, game_id: id, body: body},
+          on_conflict: {:replace, [:body, :updated_at]},
+          conflict_target: [:player_id, :game_id],
+          returning: true
+        )
+      end)
     end
   end
 
@@ -63,7 +70,7 @@ defmodule GitGame.Feedback do
       |> String.replace(~r/[\x{0}-\x{8}\x{B}-\x{1F}\x{7F}-\x{9F}]/u, "")
       |> String.trim()
 
-    if String.length(body) in 1..@max,
+    if byte_size(body) <= @max_bytes and String.length(body) in 1..@max,
       do: {:ok, body},
       else: {:error, :invalid, "fatal: a note is 1 to #{@max} characters"}
   end

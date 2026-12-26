@@ -37,7 +37,10 @@ defmodule GitGameWeb.FeedbackControllerTest do
 
     assert [%{body: "fun, again"}] = Feedback.list()
 
-    for body <- ["", "   ", String.duplicate("x", 1001), nil] do
+    # one character can carry any number of accents
+    accents = String.duplicate("e" <> String.duplicate("\u0301", 20), 200)
+
+    for body <- ["", "   ", String.duplicate("x", 1001), accents, nil] do
       assert %{"error" => "fatal: a note is 1 to 1000 characters"} =
                conn |> put(~p"/api/games/#{id}/feedback", %{"body" => body}) |> json_response(422)
     end

@@ -55,6 +55,36 @@ defmodule GitGameWeb.GameControllerTest do
              conn |> post(~p"/api/games", %{"hotseat" => [7]}) |> json_response(422)
   end
 
+  test "a seat's name has room for any handle, and an end", %{conn: conn} do
+    assert %{"seats" => [_, _]} = create(conn, %{"hotseat" => [String.duplicate("a", 60)]})
+
+    assert %{"error" => "fatal: a seat's name" <> _} =
+             conn
+             |> post(~p"/api/games", %{"hotseat" => [String.duplicate("a", 300)]})
+             |> json_response(422)
+  end
+
+  test "five seats at one device may each change their mind many times in a day", %{conn: conn} do
+    %{"id" => id, "seats" => seats} = create(conn, %{"hotseat" => ~w(raj kim lee bo)})
+    pack = %{"version" => 1, "ops" => [%{"op" => "pull"}], "discard" => []}
+
+    for _ <- 1..20, seat <- Enum.take(seats, 4) do
+      assert conn
+             |> post(~p"/api/games/#{id}/packs", Map.put(pack, "seat", seat))
+             |> json_response(202)
+    end
+  end
+
+  test "a body far larger than any the client sends is refused unread" do
+    body = JSON.encode!(%{"ops" => [], "pad" => String.duplicate("x", 40_000)})
+
+    assert_error_sent 413, fn ->
+      build_conn()
+      |> put_req_header("content-type", "application/json")
+      |> post(~p"/api/games/1/packs", body)
+    end
+  end
+
   test "GET /api/games/:id; an unknown game is 404", %{conn: conn} do
     %{"id" => id} = create(conn)
     assert %{"id" => ^id, "day" => 1} = conn |> get(~p"/api/games/#{id}") |> json_response(200)
