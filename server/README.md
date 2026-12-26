@@ -14,7 +14,7 @@ mix test           # creates and migrates the test database first
 
 ## The API
 
-JSON, under `/api`. Errors are `{"error": message}` in Git's words where Git has them. Making players (per address) and games and rooms (per player) is capped per hour (`config :gitgame, :rate_limits`); past the cap, `429` with `retry-after`. A device is signed in by an `HttpOnly` session cookie ([ADR-0005](../docs/adr/0005-sign-in-written-fresh.md)); writes from another site's pages are refused. You see and write a game only as a seat you hold; anyone else gets the table's view.
+JSON, under `/api`. Errors are `{"error": message}` in Git's words where Git has them. Making players (per address and network) and games and rooms (per player) is capped per hour (`config :gitgame, :rate_limits`); past the cap, `429` with `retry-after`. What a player, an address and a network may add to the database in a day is capped in bytes (`config :gitgame, :budgets`, `GitGame.Budget`), and so are the live streams open at once (`:streams`): past either, `429`. Once the database holds as much as it may (`GITGAME_STORAGE_MB`), or too many ask for games at the same moment, `503`. A game under way is never refused a day's first pack. A device is signed in by an `HttpOnly` session cookie ([ADR-0005](../docs/adr/0005-sign-in-written-fresh.md)); writes from another site's pages are refused. You see and write a game only as a seat you hold; anyone else gets the table's view.
 
 | | |
 |---|---|
@@ -99,6 +99,7 @@ The root `Dockerfile` builds the whole game into one image: the web client, the 
 | `SECRET_KEY_BASE` | signs cookies: `mix phx.gen.secret` |
 | `PHX_HOST` | the host people reach the game at, e.g. `gitgame.online` |
 | `PORT` | where it listens (default 4000) |
+| `GITGAME_STORAGE_MB` | optional: how large the database may grow, with what the open games may still add, before nothing new is taken (400). Keep it well below the space its volume has. The log says "no room for anything new" when it is reached |
 | `GITGAME_GITHUB_CLIENT_ID`, `GITGAME_GITHUB_CLIENT_SECRET` | optional: linking GitHub |
 | `GITGAME_SMTP_RELAY`, `GITGAME_SMTP_PORT`, `GITGAME_SMTP_USERNAME`, `GITGAME_SMTP_PASSWORD` | optional: reminders by email and the daily digest, through any SMTP provider that takes STARTTLS (port 587 unless `GITGAME_SMTP_PORT` says otherwise; port 465's implicit TLS doesn't work), sent from `Git Game <play@gitgame.online>`; in development emails are written to the log |
 | `GITGAME_VAPID_PUBLIC_KEY`, `GITGAME_VAPID_PRIVATE_KEY`, `GITGAME_VAPID_SUBJECT` | optional: reminders by Web Push; `mix gitgame.vapid_keys` makes a pair, and changing it later unsubscribes every browser |

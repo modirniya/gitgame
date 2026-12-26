@@ -13,8 +13,13 @@ defmodule GitGame.Application do
       {Oban, Application.fetch_env!(:gitgame, Oban)},
       {DNSCluster, query: Application.get_env(:gitgame, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: GitGame.PubSub},
-      # the counters behind GitGameWeb.Plugs.RateLimit
-      GitGameWeb.Plugs.RateLimit.Table,
+      # the rate limits' and the budgets' counts, the storage ceiling, the open streams, and the lines to read
+      # a game and to send a pack
+      GitGame.Counts,
+      GitGame.Budget,
+      GitGameWeb.Watching,
+      {GitGameWeb.Turns, {GitGameWeb.Turns, 8}},
+      {GitGameWeb.Turns, {GitGameWeb.Turns.Packs, 4}},
       # Start a worker by calling: GitGame.Worker.start_link(arg)
       # {GitGame.Worker, arg},
       # Start to serve requests, typically the last entry

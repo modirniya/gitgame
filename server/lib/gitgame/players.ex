@@ -23,8 +23,11 @@ defmodule GitGame.Players do
 
   @doc "A new anonymous player, with a handle nobody else has."
   def create_anonymous(tries \\ 5) do
+    # two digits read best; when those are taken there are plenty of longer ones
+    number = if tries > 3, do: Enum.random(10..99), else: Enum.random(100..999_999)
+
     %Player{}
-    |> Ecto.Changeset.change(handle: handle())
+    |> Ecto.Changeset.change(handle: handle(number))
     |> Ecto.Changeset.unique_constraint(:handle)
     |> Repo.insert()
     |> case do
@@ -34,8 +37,7 @@ defmodule GitGame.Players do
     end
   end
 
-  defp handle,
-    do: "#{Enum.random(@adjectives)}-#{Enum.random(@animals)}-#{Enum.random(10..99)}"
+  defp handle(number), do: "#{Enum.random(@adjectives)}-#{Enum.random(@animals)}-#{number}"
 
   @doc """
   The player a GitHub account signs in, given the one this device is signed in as now (or nil):

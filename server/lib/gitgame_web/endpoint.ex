@@ -50,9 +50,11 @@ defmodule GitGameWeb.Endpoint do
   plug GitGameWeb.Plugs.ClientIP
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
 
+  # The largest body the client sends is a note of 1000 characters; the API takes no uploads.
   plug Plug.Parsers,
-    parsers: [:urlencoded, :multipart, :json],
+    parsers: [:urlencoded, :json],
     pass: ["*/*"],
+    length: 32_000,
     json_decoder: Phoenix.json_library()
 
   plug Plug.MethodOverride

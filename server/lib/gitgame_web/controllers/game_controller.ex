@@ -11,11 +11,17 @@ defmodule GitGameWeb.GameController do
   use GitGameWeb, :controller
   alias GitGame.{Beta, Bot, Games}
   alias GitGame.Games.View
+  alias GitGameWeb.{Spending, Turns}
 
   action_fallback GitGameWeb.FallbackController
 
   plug :signed_in when action in [:index, :create, :send_pack, :hint]
   plug GitGameWeb.Plugs.RateLimit, [bucket: :games, by: :player] when action == :create
+
+  def action(%{private: %{phoenix_action: :send_pack}} = conn, _opts),
+    do: Turns.action(conn, __MODULE__, Turns.Packs)
+
+  def action(conn, _opts), do: Turns.action(conn, __MODULE__)
 
   # Your games (M9c): the ones waiting on your pack first.
   def index(conn, _params), do: json(conn, %{games: Games.list_for(conn.assigns.player.id)})
@@ -37,7 +43,9 @@ defmodule GitGameWeb.GameController do
       ] ++ if(is_integer(params["seed"]), do: [seed: params["seed"]], else: [])
 
     with :ok <- names(people ++ bots),
-         {:ok, %{id: id}} <- Games.create(people ++ bots, opts),
+         game = {:game, length(people), length(bots), opts[:day_length]},
+         {:ok, %{id: id}} <-
+           Spending.paid(conn, game, fn -> Games.create(people ++ bots, opts) end),
          {:ok, state} <- Games.load(id) do
       conn |> put_status(:created) |> view(state, id, nil)
     end
@@ -54,17 +62,19 @@ defmodule GitGameWeb.GameController do
     with {:ok, id} <- uuid(id),
          {:ok, day} <- day_number(day),
          {:ok, state} <- Games.load(id, through_day: day) do
-      Beta.replay(conn.assigns.player, id)
+      Beta.replay(conn.assigns.player, id, fn -> Spending.spend(conn, :mark) end)
       view(conn, state, id, seat(params))
     end
   end
 
   def send_pack(conn, %{"id" => id, "version" => version} = params) when is_integer(version) do
+    pack = Map.take(params, ["ops", "discard"])
+    again = &Spending.paid(conn, :pack_again, &1)
+
     with {:ok, id} <- uuid(id),
          {:ok, held} <- Games.seats_held(id, conn.assigns.player.id),
          {:ok, seat} <- writing_as(held, seat(params)),
-         {:ok, %{version: version}} <-
-           Games.send_pack(id, seat, version, Map.take(params, ["ops", "discard"])) do
+         {:ok, %{version: version}} <- Games.send_pack(id, seat, version, pack, again) do
       conn |> put_status(:accepted) |> json(%{version: version})
     end
   end
@@ -130,10 +140,19 @@ defmodule GitGameWeb.GameController do
 
   defp signed_in(conn, _opts), do: conn
 
+  @longest_name 60
+
   defp names(names) do
-    if Enum.all?(names, &(is_binary(&1) and &1 != "")),
-      do: :ok,
-      else: {:error, :invalid, "every seat is named by a string"}
+    cond do
+      not Enum.all?(names, &(is_binary(&1) and &1 != "")) ->
+        {:error, :invalid, "every seat is named by a string"}
+
+      Enum.any?(names, &(byte_size(&1) > @longest_name)) ->
+        {:error, :invalid, "fatal: a seat's name is at most #{@longest_name} bytes"}
+
+      true ->
+        :ok
+    end
   end
 
   defp day_number(day) do

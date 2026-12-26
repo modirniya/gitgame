@@ -35,7 +35,8 @@ defmodule GitGame.Games do
     bots = Keyword.get(opts, :bots, [])
     holders = Keyword.get(opts, :holders, %{})
 
-    with :ok <- check_new(rules, seed, seats, length),
+    with :ok <- check(seed in 0..@max_seed, "fatal: a seed is a number up to #{@max_seed}"),
+         :ok <- check_new(rules, seed, seats, length),
          :ok <- check(bots -- seats == [], "fatal: every bot must have a seat"),
          :ok <-
            check(
@@ -113,8 +114,8 @@ defmodule GitGame.Games do
   end
 
   @doc """
-  A game's record, its raw log (each event with when it was written), and what the log folds to: what the beta report
-  (M12) reads, since it needs when packs were sent as well as how they went.
+  A game's record, its log (each event with when it was written, without the packs that later ones replaced), and what
+  the log folds to: what the beta report (M12) reads, since it needs when packs were sent as well as how they went.
   """
   def history(%Record{} = record) do
     events = events(record.id)
@@ -212,36 +213,48 @@ defmodule GitGame.Games do
   defp rank(%{waiting_on_you: [_ | _]}), do: 0
   defp rank(_), do: 1
 
-  @doc "Stores `player`'s pack for the open day, replacing any earlier one. `json` is the pack as it arrived."
-  def send_pack(id, player, version, json) do
+  @doc """
+  Stores `player`'s pack for the open day, replacing any earlier one. `json` is the pack as it arrived. `again` is
+  handed the storing of it only when it replaces one, to have it paid for: a day's first pack was paid for with the
+  game (`GitGame.Budget`).
+  """
+  def send_pack(id, player, version, json, again \\ & &1.()) do
     locked(id, fn record, state ->
       p = state.game.players[player]
 
       cond do
-        version != state.version -> {:error, :stale, @stale}
-        state.game.released -> {:error, :over, "fatal: v1.0 has shipped; the game is over"}
-        p == nil -> {:error, :not_a_player, "fatal: #{player} is not in this game"}
-        p.left -> {:error, :left, "fatal: #{player} has left the company"}
-        true -> store_pack(record, state, player, json)
+        version != state.version ->
+          {:error, :stale, @stale}
+
+        state.game.released ->
+          {:error, :over, "fatal: v1.0 has shipped; the game is over"}
+
+        p == nil ->
+          {:error, :not_a_player, "fatal: #{player} is not in this game"}
+
+        p.left ->
+          {:error, :left, "fatal: #{player} has left the company"}
+
+        true ->
+          store = fn -> store_pack(record, state, player, json) end
+          if player in state.sent, do: again.(store), else: store.()
       end
     end)
   end
 
   defp store_pack(record, state, player, json) do
-    case Pack.decode(json, state.game.rules.pack_max_ops) do
-      {:ok, _} ->
-        stored = %{"ops" => json["ops"], "discard" => Map.get(json, "discard", [])}
-        attrs = %{type: "pack_sent", day: state.game.day, player: player, payload: stored}
-        seq = append(record, state, attrs)
-        state = %{state | sent: Enum.uniq([player | state.sent]), last_seq: seq}
+    with {:ok, _} <- Pack.decode(json, state.game.rules.pack_max_ops),
+         {:ok, stored} <- Pack.to_store(json) do
+      attrs = %{type: "pack_sent", day: state.game.day, player: player, payload: stored}
+      seq = append(record, state, attrs)
+      state = %{state | sent: Enum.uniq([player | state.sent]), last_seq: seq}
 
-        # The day closes early the moment every player still in the game has sent a pack (round-resolution §1).
-        if state.game.rules.closes_early and everyone_sent?(state),
-          do: close_open_day(record, state),
-          else: {:ok, %{version: state.version, closed: false}}
-
-      {:error, message} ->
-        {:error, :invalid, message}
+      # The day closes early the moment every player still in the game has sent a pack (round-resolution §1).
+      if state.game.rules.closes_early and everyone_sent?(state),
+        do: close_open_day(record, state),
+        else: {:ok, %{version: state.version, closed: false}}
+    else
+      {:error, message} -> {:error, :invalid, message}
     end
   end
 
@@ -317,7 +330,21 @@ defmodule GitGame.Games do
 
   # ---------- the log ----------
 
-  defp events(id), do: Repo.all(from e in Event, where: e.game_id == ^id, order_by: e.seq)
+  # What a game folds from: its log without the packs that a later one replaced, which change nothing, so reading a
+  # game takes no longer however often its players changed their minds.
+  defp events(id) do
+    last =
+      from e in Event,
+        where: e.game_id == ^id and e.type == "pack_sent",
+        group_by: [e.day, e.player],
+        select: max(e.seq)
+
+    Repo.all(
+      from e in Event,
+        where: e.game_id == ^id and (e.type != "pack_sent" or e.seq in subquery(last)),
+        order_by: e.seq
+    )
+  end
 
   defp locked(id, f) do
     Repo.transaction(fn ->

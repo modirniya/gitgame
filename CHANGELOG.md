@@ -7,6 +7,36 @@ Every user-visible change lands under *Unreleased* in the same pull request that
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-26
+
+Limits that count what is stored, not only how often someone asks.
+
+### Changed
+- What a player, an address and a network may add to the database in a day is limited, and so is the size of the database as a whole. A game pays for all its days when it starts, so one under way is always played to its end. A class of 60 behind one address has room for hours of play.
+- What isn't stored, because it was refused or had been done already, doesn't count towards those limits; a refusal says when to try again.
+- A player may start 12 five-player games with 24-hour days in a day, an address 30 and a network 60, or twice as many against the bot. Shorter games don't count towards this.
+- One address may make 240 players an hour, up from 60.
+- The log keeps of a pack only what the rules read. Games already played replay as they did.
+- A game is read without the packs that were sent again and replaced, a few games at a time, and the number of open live streams is limited.
+- When many are asking at once, turns are shared out between networks, and sending a pack has turns of its own, so a crowd in one place doesn't hold up games elsewhere.
+- A note after a game is at most 4,000 bytes as well as 1,000 characters, and a player's notifications go to their ten newest browsers.
+- A seat's name in a hotseat game is at most 60 bytes, and a seed at most the largest the server deals itself: larger ones used to fail with a server error.
+- A replay read by people who aren't signed in is counted once a day for each game.
+- Finished background jobs are cleaned up after a week, and jobs cut off by a restart are picked up again.
+- Server dependencies are up to date.
+- The privacy policy says what is counted by IP address, in memory, and for how long.
+
+### Fixed
+- A game open in the browser follows its live updates again after the server restarts, without a reload.
+
+## [0.7.1] - 2026-12-20
+
+An About page, and clearer search data.
+
+### Added
+- A page at /about: what Git Game is, who it's for and who makes it. Every page's footer links it.
+- The home page says in its structured data that it is the Git Game site, published by NeuEra Apps LLC; /teach, /teams and /new-to-git carry a breadcrumb from the home page.
+
 ## [0.7.0] - 2026-12-16
 
 Search and sharing: one address per page, a real 404 page, room links that preview, and clearer /git titles.
@@ -310,7 +340,9 @@ The first version on the hosted service: the beta ADR-0002 makes the playtest, l
 - Writes from the game's own page were refused wherever the address people use differs from the server's configured one (behind a proxy, or on another port): the origin check now compares the page's host with the host the request was sent to.
 - A force-push answered by a reflog printed the restored commit as its new tip (`+ b0ba026...b0ba026`). The forced-update line now shows what the force-push itself made the tip, as Git does; the reflog is its own event.
 
-[Unreleased]: https://github.com/modirniya/gitgame/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/modirniya/gitgame/compare/v0.7.2...HEAD
+[0.7.2]: https://github.com/modirniya/gitgame/compare/v0.7.1...v0.7.2
+[0.7.1]: https://github.com/modirniya/gitgame/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/modirniya/gitgame/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/modirniya/gitgame/compare/v0.5.4...v0.6.0
 [0.5.4]: https://github.com/modirniya/gitgame/compare/v0.5.3...v0.5.4

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { remote, RemoteError } from "./api.js";
 
 function fake(status, body) {
@@ -102,5 +102,55 @@ describe("the remote", () => {
     source.listeners.refetch({ data: '{"over":true}' });
     expect(signals).toEqual(["refetch", "refetch"]);
     expect(source.closed).toBe(true);
+  });
+
+  it("opens a stream again when the browser has given up on it, waiting longer each time", () => {
+    vi.useFakeTimers();
+    const sources = [];
+    class Source {
+      constructor() {
+        this.readyState = 0;
+        this.listeners = {};
+        sources.push(this);
+      }
+      addEventListener(type, f) {
+        this.listeners[type] = f;
+      }
+      close() {
+        this.readyState = 2;
+      }
+    }
+    let signals = 0;
+    const stop = remote(async () => ({})).live("g1", () => signals++, Source);
+
+    // a dropped connection: the browser is already trying again by itself
+    sources[0].listeners.error();
+    vi.advanceTimersByTime(60_000);
+    expect(sources).toHaveLength(1);
+
+    // an answer that isn't a stream, a 502 while the server restarts: the browser closes the stream for good
+    const refused = (source) => ((source.readyState = 2), source.listeners.error());
+    refused(sources[0]);
+    vi.advanceTimersByTime(2_000);
+    expect(sources).toHaveLength(2);
+    refused(sources[1]);
+    vi.advanceTimersByTime(2_000);
+    expect(sources).toHaveLength(2);
+    vi.advanceTimersByTime(2_000);
+    expect(sources).toHaveLength(3);
+
+    // back: the first event is a refetch like any other, and the next failure waits the short time again
+    sources[2].listeners.refetch({ data: '{"over":false}' });
+    expect(signals).toBe(1);
+    refused(sources[2]);
+    vi.advanceTimersByTime(2_000);
+    expect(sources).toHaveLength(4);
+
+    // leaving the screen while waiting opens nothing more
+    refused(sources[3]);
+    stop();
+    vi.advanceTimersByTime(120_000);
+    expect(sources).toHaveLength(4);
+    vi.useRealTimers();
   });
 });

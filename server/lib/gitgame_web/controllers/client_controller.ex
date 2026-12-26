@@ -63,6 +63,9 @@ defmodule GitGameWeb.ClientController do
   # the page for people who know nothing about Git, or coding
   def new_to_git(conn, _params), do: page(conn, "new-to-git/index.html")
 
+  # what the game is and who makes it, which every page's footer links
+  def about(conn, _params), do: page(conn, "about/index.html")
+
   # the privacy policy and the terms, which every page's footer links
   def privacy(conn, _params), do: page(conn, "privacy/index.html")
   def terms(conn, _params), do: page(conn, "terms/index.html")

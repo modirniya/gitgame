@@ -88,7 +88,8 @@ it("the landing page has its days too, for the sitemap", () => {
 
 it("the landing page's header links every door", () => {
   const landing = read("index.html");
-  for (const { path, legal } of pages) if (!path.includes("/") && !legal) expect(landing).toContain(`href="/${path}"`);
+  for (const { path, legal, foot } of pages)
+    if (!path.includes("/") && !legal && !foot) expect(landing).toContain(`href="/${path}"`);
   expect(landing).toContain('<footer class="site-foot">');
 });
 

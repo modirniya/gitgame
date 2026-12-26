@@ -21,7 +21,7 @@ defmodule GitGame.BetaTest do
     {:ok, %{id: game}} = GitGame.Games.create(["hal", "eve"], bots: ["hal", "eve"], seed: 7)
 
     for _ <- 1..3, do: Beta.replay(ana, game)
-    Beta.replay(nil, game)
+    for _ <- 1..3, do: Beta.replay(nil, game)
 
     assert Repo.aggregate(from(m in Mark, where: m.kind == "replay"), :count) == 2
   end
