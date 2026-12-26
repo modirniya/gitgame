@@ -2,8 +2,11 @@ defmodule GitGame.Notifications.Digest do
   @moduledoc """
   The daily digest (ADR-0006): once a day, for each player who chose it and confirmed their address, one email listing
   the games that wait on their pack, if any do. Run by Oban's cron (`config/config.exs`).
+
+  It is tried once. Nothing records who has had today's email, so a second try, after an error or a restart halfway,
+  would send it again to those who have; whoever missed it gets the next day's.
   """
-  use Oban.Worker, queue: :notifications, max_attempts: 3
+  use Oban.Worker, queue: :notifications, max_attempts: 1
   import Ecto.Query
   alias GitGame.{Email, Games, Repo}
   alias GitGame.Email.Address

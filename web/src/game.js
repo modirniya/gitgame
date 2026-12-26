@@ -74,8 +74,11 @@ export function gameScreen({ remote, go, id, seat, me = null }) {
         at: Math.min(s.at, next.queue.length),
       });
     } catch (e) {
-      if (!s.view) return fail(e);
-      set({ error: e.message });
+      // no such game: there is nothing to wait for
+      if (e.status === 404) stop();
+      if (s.view) set({ error: e.message });
+      else if (alive) fail(e);
+      return !e.passing;
     }
   }
 

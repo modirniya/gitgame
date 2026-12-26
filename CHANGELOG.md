@@ -7,6 +7,12 @@ Every user-visible change lands under *Unreleased* in the same pull request that
 
 ## [Unreleased]
 
+### Fixed
+- After a server restart, open tabs reconnect at different moments instead of all at once, and one whose request failed asks again by itself.
+- A tab on a game or room that doesn't exist stops asking for it.
+- A room that couldn't be shown for a moment no longer keeps the error on screen once it is back.
+- The daily digest is never sent twice for the same day.
+
 ## [0.7.2] - 2026-12-26
 
 Limits that count what is stored, not only how often someone asks.
