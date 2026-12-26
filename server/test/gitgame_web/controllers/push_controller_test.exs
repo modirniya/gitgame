@@ -18,6 +18,12 @@ defmodule GitGameWeb.PushControllerTest do
              |> post(~p"/api/push/subscriptions", %{"endpoint" => "https://localhost/x"})
              |> json_response(422)
 
+    long = @fcm <> String.duplicate("a", 2048)
+
+    assert conn
+           |> post(~p"/api/push/subscriptions", %{"endpoint" => long})
+           |> json_response(422)
+
     assert conn |> delete(~p"/api/push/subscriptions", %{"endpoint" => @fcm}) |> response(204)
     assert GitGame.Repo.aggregate(GitGame.Push.Subscription, :count) == 0
   end

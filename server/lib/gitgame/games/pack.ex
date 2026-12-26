@@ -4,7 +4,8 @@ defmodule GitGame.Games.Pack do
   atom keys). `decode/2` is the one door between the two: it accepts only the ops the rules know, in their exact
   shapes, and never turns a string from outside into an atom it doesn't already know, since atoms are never freed.
 
-  The stored form is the validated JSON, so the log holds exactly what the player sent.
+  The stored form (`to_store/1`) is the validated JSON with only what the rules read, so the log holds what the player
+  sent and nothing else.
   """
 
   @strategies %{"ours" => :ours, "theirs" => :theirs, "resolve" => :resolve}
@@ -22,6 +23,31 @@ defmodule GitGame.Games.Pack do
   end
 
   def decode(_, _), do: {:error, "a pack is an object with an \"ops\" list"}
+
+  # four commits with the longest message each, or four ops with a bot's longest reason, fit
+  @longest 1200
+
+  @doc """
+  What the log keeps of a pack that decodes: for each op the parts the rules read, and the discards. Asked only of a
+  pack as it is sent, never of one already in the log, which must always fold as it did.
+  """
+  def to_store(json) do
+    pack = %{
+      "ops" => Enum.map(json["ops"], &Map.take(&1, ["op", "why" | parts(&1["op"])])),
+      "discard" => Map.get(json, "discard", [])
+    }
+
+    if byte_size(JSON.encode!(pack)) <= @longest,
+      do: {:ok, pack},
+      else: {:error, "a pack is at most #{@longest} bytes"}
+  end
+
+  defp parts("add"), do: ["cards"]
+  defp parts("commit"), do: ["message"]
+  defp parts("pull"), do: ["rebase", "strategy"]
+  defp parts("arm"), do: ["trap"]
+  defp parts(op) when op in ["blame", "revert"], do: ["target"]
+  defp parts(_), do: []
 
   # Any op may say why it is played, in words everyone at the table reads (a bot's reasoning, M14b), so it can't be
   # longer than a line.

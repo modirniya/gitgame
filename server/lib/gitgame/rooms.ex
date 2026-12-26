@@ -109,8 +109,11 @@ defmodule GitGame.Rooms do
     end)
   end
 
-  @doc "The host starts the room's game: members' seats in the order they joined, then the bots. `{:ok, game_id}`."
-  def start(code, %Player{} = player) do
+  @doc """
+  The host starts the room's game: members' seats in the order they joined, then the bots. `{:ok, game_id}`.
+  `paying` is handed what to pay for (`GitGame.Budget`) and the making of the game.
+  """
+  def start(code, %Player{} = player, paying \\ fn _game, make -> make.() end) do
     locked(code, fn room ->
       handles = Enum.map(room.members, & &1.player.handle)
       bots = bot_names(room.bots)
@@ -128,12 +131,10 @@ defmodule GitGame.Rooms do
         true ->
           holders = Map.new(room.members, &{&1.player.handle, &1.player_id})
 
-          with {:ok, %{id: id}} <-
-                 Games.create(handles ++ bots,
-                   day_length: room.day_length,
-                   bots: bots,
-                   holders: holders
-                 ) do
+          game = {:game, length(handles), length(bots), room.day_length}
+          opts = [day_length: room.day_length, bots: bots, holders: holders]
+
+          with {:ok, %{id: id}} <- paying.(game, fn -> Games.create(handles ++ bots, opts) end) do
             room |> Ecto.Changeset.change(game_id: id) |> Repo.update!()
             {:ok, id}
           end

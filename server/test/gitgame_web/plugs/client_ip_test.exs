@@ -18,6 +18,14 @@ defmodule GitGameWeb.Plugs.ClientIPTest do
     assert from("fly-client-ip", "not an address").remote_ip == {127, 0, 0, 1}
   end
 
+  test "of two such headers neither is believed: one may be the client's own" do
+    Application.put_env(:gitgame, :client_ip_header, "fly-client-ip")
+    conn = build_conn()
+    two = [{"fly-client-ip", "203.0.113.7"}, {"fly-client-ip", "198.51.100.2"}]
+    assert ClientIP.call(%{conn | req_headers: two}, []).remote_ip == {127, 0, 0, 1}
+    assert from("fly-client-ip", "203.0.113.7, 198.51.100.2").remote_ip == {127, 0, 0, 1}
+  end
+
   test "anywhere else, a header naming an address is just a header a client sent" do
     assert from("fly-client-ip", "203.0.113.7").remote_ip == {127, 0, 0, 1}
   end

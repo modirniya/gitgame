@@ -81,6 +81,9 @@ if config_env() == :prod do
       For example: ecto://USER:PASS@HOST/DATABASE
       """
 
+  if mb = System.get_env("GITGAME_STORAGE_MB"),
+    do: config(:gitgame, :storage_mb, String.to_integer(mb))
+
   maybe_ipv6 = if System.get_env("ECTO_IPV6") in ~w(true 1), do: [:inet6], else: []
 
   config :gitgame, GitGame.Repo,
