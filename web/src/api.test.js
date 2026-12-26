@@ -184,6 +184,9 @@ describe("the remote", () => {
 
   it("asks again when what a signal fetched failed, also after the stream has ended", async () => {
     const { sources, Source } = streams();
+    // the longest waits, or two short ones could both fit in the first
+    vi.spyOn(Math, "random").mockReturnValue(0.999999);
+    onTestFinished(() => vi.restoreAllMocks());
     const answers = [false, false, true];
     let asked = 0;
     const stop = remote(async () => ({})).live("g1", async () => answers[asked++], Source);
