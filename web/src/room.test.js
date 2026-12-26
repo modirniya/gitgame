@@ -99,6 +99,7 @@ describe("a room", () => {
     status = 0;
     expect(await signal()).not.toBe(false);
     expect(screen.node.querySelector(".share code").textContent).toBe(roomLink("k7m2x9qa"));
+    expect(screen.node.querySelector("[role=alert]").textContent).toBe("");
 
     status = 404;
     expect(await signal()).not.toBe(false);
