@@ -217,6 +217,25 @@ defmodule GitGame.GamesTest do
     end
   end
 
+  test "someone who has left the company is told so when they send a pack, and nothing is stored" do
+    {:ok, %{id: id}} = new_game()
+
+    for version <- [1, 3] do
+      {:ok, _} = Games.send_pack(id, "ana", version, %{"ops" => []})
+      {:ok, _} = Games.close_day(id)
+    end
+
+    {:ok, %{game: game, version: version}} = Games.load(id)
+    assert game.players["raj"].left
+    events = Repo.aggregate(Event, :count)
+
+    assert {:error, :left, "fatal: raj has left the company"} =
+             Games.send_pack(id, "raj", version, %{"ops" => []})
+
+    assert Repo.aggregate(Event, :count) == events
+    assert {:ok, %{sent: []}} = Games.load(id)
+  end
+
   test "once released, the game takes no more packs and closes no more days" do
     {:ok, %{id: id}} = new_game()
     for _ <- 1..12, do: {:ok, _} = Games.close_day(id)

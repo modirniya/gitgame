@@ -184,6 +184,20 @@ defmodule GitGame.ResolverTest do
     assert Enum.all?(gone, &(&1 in game.discard))
   end
 
+  test "a card declared twice for the hand limit is given up once, and doesn't count for two", %{
+    rules: rules
+  } do
+    hand = for i <- 1..(rules.hand_limit + 2), do: card("c#{i}", "styles.css", i)
+    game = day_one(rules, %{"ana" => hand, "raj" => []})
+
+    {game, log} = Resolver.close_day(game, [{"ana", %{ops: [], discard: ["c9", "c9"]}}])
+
+    assert %{discarded: gone} = Enum.find(log, &(&1.type == :hand_limit))
+    assert Enum.map(gone, & &1.id) == ["c9", "c1"]
+    assert length(game.players["ana"].hand) == rules.hand_limit + rules.draw
+    assert Enum.count(game.discard, &(&1.id == "c9")) == 1
+  end
+
   test "the day closes into the next: the log ends with the next day opening", %{rules: rules} do
     game = day_one(rules, %{"ana" => [], "raj" => []})
     {game, log} = Resolver.close_day(game, [])

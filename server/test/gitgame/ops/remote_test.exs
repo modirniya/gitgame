@@ -176,6 +176,25 @@ defmodule GitGame.Ops.RemoteTest do
       assert length(game.players["ana"].local) == 1
     end
 
+    test "-X ours takes one grudge for each commit it overwrites, however many of yours clash with it",
+         %{rules: rules} do
+      {game, _} =
+        table(rules, [card("a1", "auth.js", 4), card("a2", "auth.js", 2)], [
+          card("r1", "auth.js", 5)
+        ])
+        |> commit("raj", ["r1"])
+        |> play("raj", [%{op: :push}])
+
+      theirs = List.last(game.main).id
+      game = game |> commit("ana", ["a1"]) |> commit("ana", ["a2"])
+
+      {game, [detected, resolved, _]} = play(game, "ana", [%{op: :pull, strategy: :ours}])
+
+      assert length(detected.conflicts) == 2
+      assert resolved.crossed_out == [theirs]
+      assert game.players["ana"].grudges == 1
+    end
+
     test "a conflict with no strategy declared resolves as theirs: yours is dropped", %{
       game: game
     } do
