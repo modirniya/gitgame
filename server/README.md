@@ -12,6 +12,18 @@ mix phx.server     # http://localhost:4000/api/health
 mix test           # creates and migrates the test database first
 ```
 
+### Killing the server
+
+`test/kills/` plays many games at once against the release on a scratch database, five people sending packs at the same instant, and kills the server in the middle of it, over and over. Then it reads the log: every pack the remote accepted is there once, every day closed once, and every game was released. It isn't part of `mix test`: ten kills take three to ten minutes. It needs Node 22 or later, `psql`, and a local Postgres whose user may create databases.
+
+```bash
+mkdir -p priv/rules && cp ../rules/* priv/rules/
+MIX_ENV=prod mix release
+node test/kills/run.mjs --seed 7 --kills 10
+```
+
+It prints its seed. The same seed plays the same plan again: who sits where, how likely they are to send, and when each kill comes; which request the server reaches first still varies. A run that finds something wrong keeps its database and the server's log, and says where they are.
+
 ## The API
 
 JSON, under `/api`. Errors are `{"error": message}` in Git's words where Git has them. Making players (per address and network) and games and rooms (per player) is capped per hour (`config :gitgame, :rate_limits`); past the cap, `429` with `retry-after`. What a player, an address and a network may add to the database in a day is capped in bytes (`config :gitgame, :budgets`, `GitGame.Budget`), and so are the live streams open at once (`:streams`): past either, `429`. Once the database holds as much as it may (`GITGAME_STORAGE_MB`), or too many ask for games at the same moment, `503`. A game under way is never refused a day's first pack. A device is signed in by an `HttpOnly` session cookie ([ADR-0005](../docs/adr/0005-sign-in-written-fresh.md)); writes from another site's pages are refused. You see and write a game only as a seat you hold; anyone else gets the table's view.
