@@ -7,6 +7,7 @@
 # test: a real server, and a whole game against the bot played through the client's own modules, then replayed.
 # The image job builds the Dockerfile the way a host would, runs it against Postgres (it migrates itself), and plays
 # the exit test against the production release: the client and the API from one origin.
+# Every Postgres here is the major version the hosted game's database runs (docs/adr/0008): change them together.
 name: ci
 
 on:
@@ -44,7 +45,7 @@ jobs:
         working-directory: server
     services:
       postgres:
-        image: postgres:17
+        image: postgres:18
         env:
           POSTGRES_PASSWORD: postgres
         ports: ["5432:5432"]
@@ -98,7 +99,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:17
+        image: postgres:18
         env:
           POSTGRES_PASSWORD: postgres
         ports: ["5432:5432"]
@@ -152,7 +153,7 @@ jobs:
     timeout-minutes: 25
     services:
       postgres:
-        image: postgres:17
+        image: postgres:18
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: gitgame
