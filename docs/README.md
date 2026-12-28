@@ -31,5 +31,6 @@ Every document in `docs/` starts with a status line like the one above. The stat
 |---|---|
 | [conventions.md](conventions.md) | Repository layout, readability rules, and the project vocabulary. |
 | [workflow.md](workflow.md) | Branching, commit messages, pull requests, versioning, releases. |
+| [testing-plan.md](testing-plan.md) | What the tests hold the game to today, what a machine could check next, and when each test runs. |
 | [lifecycle.md](lifecycle.md) | Document statuses, deprecation, and how outdated code, docs, and files are removed. |
 | [branding.md](branding.md) | The name is not final: canonical spellings and how to find every use. |
