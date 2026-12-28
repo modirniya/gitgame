@@ -104,6 +104,19 @@ defmodule GitGame.ReleaseTest do
     assert Release.scores(released)["ana"].blame == -3
   end
 
+  test "a commit overwritten in a conflict scores no lines, clean as it was", %{rules: rules} do
+    game =
+      game_with(rules, [
+        commit("c1", "ana", 5),
+        commit("c2", "ana", 3, %{overwritten: true, flipped: true})
+      ])
+
+    assert Release.scores(game)["ana"].lines == 5
+
+    {released, _} = Release.ci(game, nil)
+    assert Release.scores(released)["ana"].lines == 5
+  end
+
   test "every token and fix counts at its value in rules/deck.json's scoring", %{rules: rules} do
     game =
       game_with(rules, [

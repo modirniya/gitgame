@@ -137,6 +137,24 @@ defmodule GitGame.Ops.CommandsTest do
       assert Game.behind_by(game, "raj") == 1
     end
 
+    test "a bug is reverted once: a second revert fails, keeps its card and earns nothing", %{
+      game: game,
+      bug: bug
+    } do
+      ana = game.players["ana"]
+      game = Game.put_player(game, "ana", %{ana | hand: [cmd("v2", "revert") | ana.hand]})
+      game = play(game, "ana", [%{op: :pull}, %{op: :revert, target: bug}])
+      [left] = for %{command: "revert", id: id} <- game.players["ana"].hand, do: id
+
+      message = "error: #{bug} is not a face-up bug"
+
+      assert {:failed, ^game, [%{message: ^message}]} =
+               Ops.run(game, "ana", %{op: :revert, target: bug})
+
+      assert game.players["ana"].fixes == 1
+      assert left in hand_ids(game, "ana")
+    end
+
     test "from behind is rejected: a revert is a commit you push", %{game: game, bug: bug} do
       assert Game.behind_by(game, "ana") > 0
 
@@ -231,6 +249,36 @@ defmodule GitGame.Ops.CommandsTest do
       assert {:ok, game, [%{revived: [^bug]}]} = Ops.run(game, "raj", %{op: :force})
       assert game.players["ana"].fixes == 0
       refute Enum.any?(game.main, &(&1[:revert_of] == bug))
+    end
+
+    test "a bug still on main when its revert is erased is live again: CI counts it, and it can be reverted",
+         %{rules: rules} do
+      game =
+        table(rules, %{
+          "ana" => [
+            card("a1", "auth.js", 8, true),
+            cmd("bl", "blame"),
+            cmd("v1", "revert"),
+            cmd("v2", "revert")
+          ],
+          "raj" => [cmd("f1", "force")]
+        })
+        |> ship("ana", ["a1"])
+
+      bug = tip(game).id
+
+      # raj has the bug but not its revert, so the force-push erases only the revert
+      game =
+        game
+        |> play("raj", [%{op: :pull}])
+        |> play("ana", [%{op: :blame, target: bug}, %{op: :revert, target: bug}])
+
+      assert {_, %{bugs: 0}} = GitGame.Release.ci(game, nil)
+      assert {:ok, game, [%{revived: [^bug]}]} = Ops.run(game, "raj", %{op: :force})
+
+      assert tip(game).id == bug
+      assert {_, %{bugs: 1}} = GitGame.Release.ci(game, nil)
+      assert {:ok, _, [%{type: :reverted}]} = Ops.run(game, "ana", %{op: :revert, target: bug})
     end
 
     test "an erased commit that was already overwritten stays gone, and its cards leave play", %{
