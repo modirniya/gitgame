@@ -7,6 +7,9 @@ Every user-visible change lands under *Unreleased* in the same pull request that
 
 ## [Unreleased]
 
+### Fixed
+- When a force-push erases the revert of a bug, the bug counts again wherever it is, also when it went back to its author's branch and is pushed again.
+
 ## [0.7.3] - 2026-12-27
 
 Games and rooms come back by themselves after the server restarts.

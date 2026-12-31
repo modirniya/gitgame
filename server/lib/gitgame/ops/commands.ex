@@ -147,7 +147,19 @@ defmodule GitGame.Ops.Commands do
         update_in(g.players[v].armed, &List.delete(&1, "reflog"))
       end)
 
-    {game, returned, revived} = Enum.reduce(erased, {game, [], []}, &put_back(&1, &2, trapped))
+    # An erased revert is undone, so its bug is live again wherever it is now: on main, on its author's branch, or
+    # among the commits erased with it.
+    revived = for %{revert_of: sha} = c <- erased, c.author not in trapped, do: sha
+    revive = &if(&1.id in revived, do: Map.put(&1, :reverted, false), else: &1)
+    game = %{game | main: Enum.map(game.main, revive)}
+
+    game =
+      Enum.reduce(game.seats, game, fn id, g ->
+        update_in(g.players[id].local, &Enum.map(&1, revive))
+      end)
+
+    {game, returned} =
+      erased |> Enum.map(revive) |> Enum.reduce({game, []}, &put_back(&1, &2, trapped))
 
     forced = %{
       type: :forced,
@@ -170,25 +182,21 @@ defmodule GitGame.Ops.Commands do
     {:ok, game, [forced | fired]}
   end
 
-  defp put_back(commit, {game, returned, revived}, trapped) do
+  defp put_back(commit, {game, returned}, trapped) do
     cond do
       commit.author in trapped ->
         game = %{game | main: game.main ++ [commit]}
-        {put_in(game.players[commit.author].pointer, length(game.main)), returned, revived}
+        {put_in(game.players[commit.author].pointer, length(game.main)), returned}
 
       commit[:revert_of] ->
-        game = update_commit(game, commit.revert_of, &Map.put(&1, :reverted, false))
-
-        {update_in(game.players[commit.author].fixes, &max(&1 - 1, 0)), returned,
-         revived ++ [commit.revert_of]}
+        {update_in(game.players[commit.author].fixes, &max(&1 - 1, 0)), returned}
 
       # overwritten by a conflict earlier: it stays gone, and its cards leave play
       commit[:overwritten] ->
-        {GitGame.Game.discard(game, commit.cards), returned, revived}
+        {GitGame.Game.discard(game, commit.cards), returned}
 
       true ->
-        {update_in(game.players[commit.author].local, &(&1 ++ [commit])), returned ++ [commit.id],
-         revived}
+        {update_in(game.players[commit.author].local, &(&1 ++ [commit])), returned ++ [commit.id]}
     end
   end
 

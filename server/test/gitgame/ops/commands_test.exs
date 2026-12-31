@@ -33,6 +33,32 @@ defmodule GitGame.Ops.CommandsTest do
         %{op: :push}
       ])
 
+  # ana's bug is blamed and reverted, by herself unless `reverter` says who; then raj, who has neither commit, forces
+  defp erased_with_its_revert(rules, opts) do
+    reverter = Keyword.get(opts, :reverter, "ana")
+
+    game =
+      table(rules, %{
+        "ana" => [card("a1", "auth.js", 8, true), cmd("v2", "revert")],
+        "kim" => [],
+        "raj" => [cmd("f1", "force"), cmd("f2", "force")]
+      })
+      |> ship("ana", ["a1"])
+
+    bug = tip(game).id
+    p = game.players[reverter]
+    hand = [cmd("bl", "blame"), cmd("v1", "revert") | p.hand]
+
+    game
+    |> Game.put_player(reverter, %{p | hand: hand, armed: Keyword.get(opts, :armed, [])})
+    |> play(reverter, [
+      %{op: :pull},
+      %{op: :blame, target: bug},
+      %{op: :revert, target: bug}
+    ])
+    |> play("raj", [%{op: :force}])
+  end
+
   defp tip(game), do: List.last(game.main)
   defp hand_ids(game, player), do: Enum.map(game.players[player].hand, & &1.id)
 
@@ -279,6 +305,43 @@ defmodule GitGame.Ops.CommandsTest do
       assert tip(game).id == bug
       assert {_, %{bugs: 1}} = GitGame.Release.ci(game, nil)
       assert {:ok, _, [%{type: :reverted}]} = Ops.run(game, "ana", %{op: :revert, target: bug})
+    end
+
+    test "a bug erased together with its revert goes home live: pushed again, CI counts it and it can be reverted",
+         %{rules: rules} do
+      game = erased_with_its_revert(rules, [])
+      assert [%{reverted: false} = bug] = game.players["ana"].local
+
+      game = play(game, "ana", [%{op: :push}])
+      assert tip(game).id == bug.id
+      assert {_, %{bugs: 1}} = GitGame.Release.ci(game, nil)
+
+      assert {:ok, game, [%{type: :reverted}]} =
+               Ops.run(game, "ana", %{op: :revert, target: bug.id})
+
+      assert game.players["ana"].fixes == 1
+      assert {_, %{bugs: 0}} = GitGame.Release.ci(game, nil)
+    end
+
+    test "a revert that a reflog keeps on main still holds, until a later force-push erases it",
+         %{
+           rules: rules
+         } do
+      # kim reverted ana's bug and has a reflog armed: her revert is back on main, and ana's bug goes home
+      game = erased_with_its_revert(rules, reverter: "kim", armed: ["reflog"])
+      assert [%{reverted: true} = bug] = game.players["ana"].local
+      assert tip(game).revert_of == bug.id
+
+      # the revert is erased while the bug is still on ana's own branch
+      at_home = play(game, "raj", [%{op: :force}])
+      assert [%{reverted: false}] = at_home.players["ana"].local
+
+      # the bug is pushed on top of its revert, so a force-push erases the revert first and the bug after it
+      pushed = play(game, "ana", [%{op: :pull}, %{op: :push}])
+      assert {_, %{bugs: 0}} = GitGame.Release.ci(pushed, nil)
+      assert {:ok, erased, [%{revived: [revived]}]} = Ops.run(pushed, "raj", %{op: :force})
+      assert revived == bug.id
+      assert [%{reverted: false}] = erased.players["ana"].local
     end
 
     test "an erased commit that was already overwritten stays gone, and its cards leave play", %{

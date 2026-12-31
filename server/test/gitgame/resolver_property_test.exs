@@ -116,6 +116,13 @@ defmodule GitGame.ResolverPropertyTest do
 
     assert shas == Enum.uniq(shas), "a commit is in two places"
 
+    # a commit is marked reverted exactly while a revert of it is on main
+    reverts = for %{revert_of: sha} <- game.main, do: sha
+
+    for c <- game.main ++ Enum.flat_map(game.seats, &game.players[&1].local) do
+      assert !!c[:reverted] == c.id in reverts, "#{c.id} is marked wrongly as reverted or not"
+    end
+
     # no pack spent more than its budget
     for %{type: :pack_opened, player: id, budget: budget} <- log do
       %{spent: spent} = Enum.find(log, &(&1.type == :pack_closed and &1.player == id))
