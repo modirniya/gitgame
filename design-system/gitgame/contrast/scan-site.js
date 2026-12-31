@@ -2,7 +2,8 @@
 // on the running app (web on :5173, the remote on :4000, STATS_TOKEN=devtoken): start, the hub with a card picked,
 // the table sheet, a day played back, its receipt, the release and scoreboard, a replay, a room and /stats. At each
 // screen, in dark and light, it checks every visible text node's contrast against its real background, readable text
-// under 12 px, controls under 44 px (links 24 px), and sideways page scroll; optionally it saves a screenshot.
+// under 12 px, controls under 44 px (links 24 px), sideways page scroll and a guide scrolled off screen;
+// optionally it saves a screenshot.
 //
 //   node scan-site.js [--width 375] [--shots <dir>] [--only pages|game]
 //
@@ -113,6 +114,13 @@ function inspect() {
   }
   if (document.documentElement.scrollWidth > innerWidth + 1)
     found.push(`page scrolls sideways: ${document.documentElement.scrollWidth}px`);
+  // the guide's sentence is read before its button is tapped: no part of it may be scrolled away
+  const said = document.querySelector(".guide p");
+  if (said) {
+    const r = said.getBoundingClientRect();
+    const box = (said.closest(".body") ?? document.documentElement).getBoundingClientRect();
+    if (r.top < box.top - 1 || r.bottom > Math.min(box.bottom, innerHeight) + 1) found.push("guide off screen");
+  }
   return found;
 }
 

@@ -8,6 +8,7 @@ Every user-visible change lands under *Unreleased* in the same pull request that
 ## [Unreleased]
 
 ### Fixed
+- On a phone, the sentence of the guided first game stays on screen at every step; the page used to scroll past it to the card or button to tap.
 - When a force-push erases the revert of a bug, the bug counts again wherever it is, also when it went back to its author's branch and is pushed again.
 
 ## [0.7.3] - 2026-12-27

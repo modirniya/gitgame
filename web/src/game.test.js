@@ -124,3 +124,20 @@ it("stops asking for a game that doesn't exist, and says so", async () => {
   expect(screen.node.querySelector("[role=alert]").textContent).toBe("fatal: no game g1");
   screen.leave();
 });
+
+it("keeps the guide's sentence out of the part that scrolls, at every step to the first pack sent", async () => {
+  localStorage.setItem("gitgame:guided:g1", "on");
+  const main = [{ id: "16bb9f2", initial: true }];
+  const v = view({ day: 1, sent_today: [], main });
+  v.players.ana = { ...v.players.ana, pointer: 1, behind: 0, to_push: 0 };
+  const screen = gameScreen({ remote: { fetchView: async () => v, live: () => () => {} }, go: () => {}, id: "g1" });
+  await settle();
+  for (const n of [1, 2, 3, 4, 5]) {
+    const guide = screen.node.querySelector(".hub .guide");
+    expect(guide.querySelector(".guide-step").textContent).toBe(`guide · ${n} of 10`);
+    expect(guide.closest(".body")).toBeNull();
+    if (n < 5) screen.node.querySelector(".guide-target").click();
+  }
+  screen.leave();
+  localStorage.clear();
+});
