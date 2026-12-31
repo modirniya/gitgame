@@ -171,9 +171,20 @@
   height: 16px;
   border-radius: 50%;
   box-shadow: 0 0 0 2px var(--paper);
-  background: var(--accent)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E")
-    center / 11px no-repeat;
+  background: var(--accent);
+}
+/* the tick is drawn with two borders: the page's policy (img-src, client_controller.ex) loads no image from a data: URL */
+.card.selected::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: 9px;
+  top: 4px;
+  width: 4px;
+  height: 8px;
+  border: solid var(--on-accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
 }
 @media (hover: hover) {
   button.card:hover:not(:disabled):not(.selected) {
