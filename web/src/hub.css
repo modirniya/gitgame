@@ -57,6 +57,9 @@
   outline-offset: 2px;
 }
 .slot.ghost .tipmark {
+  /* "your push" on one line, in a slot a card wide */
+  padding: 0 4px;
+  white-space: nowrap;
   border-color: var(--you);
   color: var(--you);
   background: var(--you-soft);

@@ -2,8 +2,8 @@
 // on the running app (web on :5173, the remote on :4000, STATS_TOKEN=devtoken): start, the hub with a card picked,
 // the table sheet, a day played back, its receipt, the release and scoreboard, a replay, a room and /stats. At each
 // screen, in dark and light, it checks every visible text node's contrast against its real background, readable text
-// under 12 px, controls under 44 px (links 24 px), sideways page scroll and a guide scrolled off screen;
-// optionally it saves a screenshot.
+// under 12 px, controls under 44 px (links 24 px), sideways page scroll, a guide scrolled off screen and
+// labels cut short; optionally it saves a screenshot.
 //
 //   node scan-site.js [--width 375] [--shots <dir>] [--only pages|game]
 //
@@ -121,6 +121,12 @@ function inspect() {
     const box = (said.closest(".body") ?? document.documentElement).getBoundingClientRect();
     if (r.top < box.top - 1 || r.bottom > Math.min(box.bottom, innerHeight) + 1) found.push("guide off screen");
   }
+  // the status bar's scores and a commit's mark are read whole
+  const score = document.querySelector(".frame .score");
+  if (score && (score.scrollWidth > score.clientWidth + 1 || score.scrollHeight > score.clientHeight + 1))
+    found.push(`score cut short "${score.textContent}"`);
+  for (const mark of document.querySelectorAll(".slot .tipmark"))
+    if (mark.scrollHeight > mark.clientHeight + 1) found.push(`mark over its card "${mark.textContent}"`);
   return found;
 }
 
@@ -189,6 +195,9 @@ function inspect() {
       await tap(/write your pack/i);
       await page.locator(".hand-rows .card").first().click();
       await check("hub");
+      await page.locator(".hand-rows .card:not(.command):not(.selected)").first().click();
+      for (const op of ["add", "commit", "push"]) await page.locator(`.actions [data-guide="${op}"]`).click();
+      await check("hub-pack-written");
       if (await tap(/^table$/)) {
         await check("table");
         await page.keyboard.press("Escape");

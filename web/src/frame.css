@@ -37,14 +37,54 @@
     font-size: 13px;
   }
 }
+/* the narrowest phones: the day stands over main, so the scores keep room */
+@media (max-width: 340px) {
+  .frame {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    row-gap: 0;
+  }
+  .frame > * {
+    grid-row: 1 / 3;
+  }
+  .frame > :first-child {
+    grid-area: 1 / 1;
+    align-self: end;
+  }
+  .frame > :nth-child(2) {
+    grid-area: 2 / 1;
+    align-self: start;
+  }
+  .frame > .pips {
+    grid-column: 2;
+  }
+  .frame > .score {
+    grid-column: 3;
+  }
+  .frame > .table-button {
+    grid-column: 4;
+  }
+}
 .frame b {
   color: var(--ink);
 }
+/* where the scores don't fit beside the rest they take a second line, each name with its score; past two lines (many
+   seats) they are cut short, and the Table has them all */
 .frame .score {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   margin-left: auto;
   min-width: 0;
+  /* WebKit breaks the line up to 3 px late: the last digit must not be cut by it */
+  padding-right: 3px;
   overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.35;
+  text-align: right;
+  white-space: normal;
+}
+.frame .score b {
+  white-space: nowrap;
 }
 .frame .score b {
   color: var(--other);
