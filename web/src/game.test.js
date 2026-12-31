@@ -22,6 +22,8 @@ it("warns before sending a pack that leaves ops unspent, and sends it on the sec
     "# 3 of today's 3 ops unspent: you could still add, pull, push --force",
   );
   expect(send().textContent).toBe("send anyway");
+  // beside the button, not in the part that scrolls, where a phone may not be showing it
+  expect(screen.node.querySelector(".unspent").closest(".hub-actions")).not.toBeNull();
 
   send().click();
   await settle();
@@ -140,4 +142,24 @@ it("keeps the guide's sentence out of the part that scrolls, at every step to th
   }
   screen.leave();
   localStorage.clear();
+});
+
+it("answers a pack that couldn't be sent beside the button that sent it, and keeps the pack", async () => {
+  const sendPack = async () => Promise.reject(new RemoteError(502, "fatal: 502"));
+  const remote = { fetchView: async () => view(), live: () => () => {}, sendPack };
+  const screen = gameScreen({ remote, go: () => {}, id: "g1" });
+  await settle();
+  const $ = (selector) => screen.node.querySelector(selector);
+  $('[data-guide="pull"]').click();
+  $(".send").click(); // two ops unspent: the first tap warns
+  $(".send").click();
+  await settle();
+  // not in the part that scrolls, where a phone may not be showing it
+  expect($(".hub-actions .error").textContent).toBe("fatal: 502");
+  expect($(".pack .cmd").textContent).toBe("git pull -X theirs");
+  // gone once the pack is worked on again
+  $('.hand-rows [data-id="k1"]').click();
+  expect($(".hub .error")).toBeNull();
+  expect($(".receipt").textContent).toContain("git pull");
+  screen.leave();
 });
