@@ -238,8 +238,8 @@ export function gameScreen({ remote, go, id, seat, me = null }) {
     if (!isGuided(id)) return;
     const step = guideStep(view, s.draft);
     if (!step) return setGuided(id, false);
-    // at the top of the pack being written, where it covers nothing the guide asks for
-    node.querySelector(".hub > .body")?.prepend(guideLayer(step, { done: leaveGuide }));
+    // above the part that scrolls: on a phone, showing the card or button to tap would scroll the sentence away
+    node.querySelector(".hub")?.prepend(guideLayer(step, { done: leaveGuide }));
     highlight(node, step.target);
   }
 

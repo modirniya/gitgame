@@ -873,7 +873,9 @@ label.check input {
 
 .guide {
   display: grid;
-  gap: 4px;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 12px;
   padding: 12px 16px;
   border-radius: var(--r);
   background: var(--ok-soft);
@@ -886,6 +888,7 @@ label.check input {
   color: var(--ok);
 }
 .guide-bar {
+  grid-column: 1 / -1;
   display: flex;
   gap: 3px;
   margin: 2px 0 4px;
@@ -901,14 +904,19 @@ label.check input {
   opacity: 1;
 }
 .guide p {
+  grid-column: 1 / -1;
   margin: 0;
 }
+/* the way out sits beside the count, and its 44 px reach into the padding, so on a phone the pack keeps the height */
 .guide button.link {
-  justify-self: start;
+  grid-area: 1 / 2;
+  margin: -12px 0;
   padding: 0;
   color: var(--link);
 }
 .guide-target {
+  /* scrolled to, it shows with its outline */
+  scroll-margin: 12px;
   outline: 3px solid var(--accent);
   outline-offset: 3px;
   animation: beckon 1.4s ease-in-out infinite;

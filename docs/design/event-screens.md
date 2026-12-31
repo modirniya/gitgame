@@ -82,7 +82,7 @@ A thin status bar: round `n/12` · `main x/10` · ops as three pips · **live sc
 
 ### Guided first game
 
-Not separate screens: a **guide layer** on the frame. It highlights the one element to tap and shows one sentence. Steps, in order: select a card → add → commit → push → watch the bot → pull (you are behind) → select → add → commit → done. If the bot didn't push (it can't if it ran out of ops), the guide says so and skips the pull step. In a guided game the bot starts with one commit ready, so its first turn is pull → push and the lesson lands.
+Not separate screens: a **guide layer** on the frame. It highlights the one element to tap and shows one sentence, which stays on screen when the hub scrolls. Steps, in order: select a card → add → commit → push → watch the bot → pull (you are behind) → select → add → commit → done. If the bot didn't push (it can't if it ran out of ops), the guide says so and skips the pull step. In a guided game the bot starts with one commit ready, so its first turn is pull → push and the lesson lands.
 
 ## 4. Visual language
 
