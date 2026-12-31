@@ -192,7 +192,7 @@ export function gameScreen({ remote, go, id, seat, me = null }) {
     return hub({
       view,
       draft: s.draft,
-      change: (draft) => set({ draft, warned: false, hint: null }),
+      change: (draft) => set({ draft, error: "", warned: false, hint: null }),
       send,
       sending: s.sending,
       error: s.error,

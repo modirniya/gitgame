@@ -326,6 +326,12 @@ ol.pack {
 .unspent {
   color: var(--warn);
 }
+.hub-actions .unspent,
+.hub-actions .error {
+  min-height: 0;
+  margin: 0;
+  font-size: var(--t-small);
+}
 .receipt {
   margin: 0;
   padding: 8px 12px;

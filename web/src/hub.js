@@ -236,13 +236,6 @@ export function hub({
       branch(view, left, draft.ops),
       hand(left.hand.map((c) => card(c, { selected: selected.includes(c.id), onclick: () => toggle(c) }))),
       packList(view, draft, change, priced),
-      unused &&
-        el(
-          "p",
-          { class: "unspent", role: "alert" },
-          `# ${unused.left} of today's ${view.budget} ops unspent: you could still ${unused.moves.map((k) => LABELS[k]).join(", ")}`,
-        ),
-      el("p", { class: "error", role: "alert" }, error),
       extra,
     ),
     el(
@@ -250,8 +243,16 @@ export function hub({
       { class: "actions hub-actions" },
       hint &&
         hintLine(view, hint, () => change({ ops: hint.ops.map(({ why, ...op }) => op), selected: [], picking: null })),
-      // the last op written, answered at the thumb: what it will do, and what the day could still change
-      !hint && priced.rows.length > 0 && receipt(view, priced.rows.at(-1)),
+      // what the last tap got, at the thumb and never scrolled away: a refusal or a warning from "send pack", or else
+      // the last op written: what it will do, and what the day could still change
+      unused &&
+        el(
+          "p",
+          { class: "unspent", role: "alert" },
+          `# ${unused.left} of today's ${view.budget} ops unspent: you could still ${unused.moves.map((k) => LABELS[k]).join(", ")}`,
+        ),
+      error && el("p", { class: "error", role: "alert" }, error),
+      !hint && !unused && !error && priced.rows.length > 0 && receipt(view, priced.rows.at(-1)),
       !can.tag && action("tag", true),
       picked && action(PLAYS[picked.command], true),
       el(
