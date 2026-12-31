@@ -7,6 +7,10 @@ Every user-visible change lands under *Unreleased* in the same pull request that
 
 ## [Unreleased]
 
+## [0.7.4] - 2026-12-30
+
+The game on a phone shows whole what it used to cut off or scroll away, and an erased revert brings its bug back.
+
 ### Fixed
 - On a phone, the sentence of the guided first game stays on screen at every step; the page used to scroll past it to the card or button to tap.
 - A picked card shows its tick; only the empty dot was drawn.
@@ -358,7 +362,8 @@ The first version on the hosted service: the beta ADR-0002 makes the playtest, l
 - Writes from the game's own page were refused wherever the address people use differs from the server's configured one (behind a proxy, or on another port): the origin check now compares the page's host with the host the request was sent to.
 - A force-push answered by a reflog printed the restored commit as its new tip (`+ b0ba026...b0ba026`). The forced-update line now shows what the force-push itself made the tip, as Git does; the reflog is its own event.
 
-[Unreleased]: https://github.com/modirniya/gitgame/compare/v0.7.3...HEAD
+[Unreleased]: https://github.com/modirniya/gitgame/compare/v0.7.4...HEAD
+[0.7.4]: https://github.com/modirniya/gitgame/compare/v0.7.3...v0.7.4
 [0.7.3]: https://github.com/modirniya/gitgame/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/modirniya/gitgame/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/modirniya/gitgame/compare/v0.7.0...v0.7.1
